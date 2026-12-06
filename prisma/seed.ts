@@ -5,6 +5,8 @@ import { CONNECTICUT_COMMUNITIES } from "../scripts/data/connecticut-communities
 import { FIVE_METRO_COMMUNITIES } from "../scripts/data/five-metros-communities";
 import { FLORIDA_COMMUNITIES } from "../scripts/data/florida-communities";
 import { MINNESOTA_COMMUNITIES } from "../scripts/data/minnesota-communities";
+import { NORTH_CAROLINA_COMMUNITIES } from "../scripts/data/north-carolina-communities";
+import { PENNSYLVANIA_COMMUNITIES } from "../scripts/data/pennsylvania-communities";
 import { effectiveDelta } from "../src/lib/communityBounds";
 
 const connectionString = process.env.DATABASE_URL;
@@ -757,6 +759,8 @@ const COMMUNITIES: {
   ...CONNECTICUT_COMMUNITIES,
   ...FLORIDA_COMMUNITIES,
   ...MINNESOTA_COMMUNITIES,
+  ...PENNSYLVANIA_COMMUNITIES,
+  ...NORTH_CAROLINA_COMMUNITIES,
 ];
 
 async function main() {

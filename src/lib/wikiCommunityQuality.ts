@@ -10,6 +10,18 @@ const JUNK =
 const SUPERSEDED_WIKI_IDS = new Set([
   "greenpoint-new-york-city", // → little-poland (Greenpoint, Brooklyn)
   "richmond-hill-queens-new-york-city", // → little-guyana-queens
+  "little-italy-in-erie-pennsylvania-has-the-largest-italian-american-population-in",
+  "north-carolina-has-a-prevalent-greek-community-especially-in-asheville-charlotte",
+  "the-triangle-north-carolina",
+  "research-triangle-north-carolina",
+  "valdese-north-carolina-charlotte",
+  "philly-pino-town-philadelphia-pennsylvania",
+  "sharon-pennsylvania",
+  "st-marys-pennsylvania",
+  "hanover-pennsylvania",
+  "deutschtown-pittsburgh-pennsylvania",
+  "raleigh-north-carolina",
+  "upper-darby-township-pennsylvania",
 ]);
 
 /**
