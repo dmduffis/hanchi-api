@@ -41,6 +41,7 @@
     "communities:add-ct": "tsx scripts/add-connecticut-communities.ts",
     "communities:add-florida": "tsx scripts/add-florida-communities.ts",
     "communities:add-minnesota": "tsx scripts/add-minnesota-communities.ts",
+    "communities:add-pa-nc": "tsx scripts/add-pa-nc-communities.ts",
     "communities:parse-wikipedia": "tsx scripts/parse-wikipedia-enclaves.ts",
     "communities:geocode-wikipedia": "tsx scripts/geocode-wikipedia-enclaves.ts",
     "communities:complete-wikipedia-geocode": "tsx scripts/complete-wikipedia-geocode.ts",
