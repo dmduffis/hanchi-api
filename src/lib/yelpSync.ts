@@ -635,6 +635,10 @@ const SKIP_GENERIC_ETHNICITY_ENRICH = new Set([
   // Arthur Avenue is shared with Italian/ME — don't paint every
   // Mediterranean label as Albanian.
   "little-albania",
+  // Bay Ridge is Lebanese, Syrian, Yemeni, and Palestinian. A generic
+  // "Middle Eastern" or "Mediterranean" label is not Palestinian.
+  "little-palestine",
+  "bay-ridge-brooklyn-new-york-city",
 ]);
 
 /**
