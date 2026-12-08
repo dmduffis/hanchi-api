@@ -58,11 +58,18 @@ const CATEGORY_ETHNICITY_RULES: { match: RegExp; id: string }[] = [
   { match: /\bwest.?african|\bafrican\b/i, id: "west_african" },
   { match: /\begyptian\b|koshari\b/i, id: "egyptian" },
   { match: /\blebanese\b/i, id: "lebanese" },
-  { match: /\bsyrian\b/i, id: "syrian" },
-  { match: /\bpalestinian\b|falafel|knafeh|shawarma/i, id: "palestinian" },
+  // Al-Sham is Greater Syria / Damascus, not Palestine.
+  { match: /\bsyrian\b|\bal[- ]?sham\b/i, id: "syrian" },
+  {
+    // Nationality, cities, and dishes that are actually Palestinian.
+    // Falafel, shawarma, and knafeh are Levantine — they are not a nationality.
+    match:
+      /\bpalestin\w*\b|\bgaza\b|\bghazza\b|\bnablus\b|\bnabulsi\b|\bramallah\b|\bjenin\b|\bmusakhan\b|\bmsakhan\b|\bmaqluba\b|\bmaqlouba\b|\bmakloubeh?\b|\bal[- ]?aqsa\b|\bal[- ]?quds\b/i,
+    id: "palestinian",
+  },
   {
     match:
-      /\byemeni\b|\byemen\b|\baden\b|tihama|\bazal\b|sheeba|\bsheba\b|saltah|fahsa|fahsah|mandi\b|haneeth|bint.?al.?sahn|\bharaz\b|\bqahwah\b/i,
+      /\byemeni\b|\byemen\b|\byemenat\b|\baden\b|tihama|\bazal\b|sheeba|\bsheba\b|saltah|fahsa|fahsah|mandi\b|haneeth|bint.?al.?sahn|\bharaz\b|\bqahwah\b/i,
     id: "yemeni",
   },
   {
@@ -79,8 +86,13 @@ const CATEGORY_ETHNICITY_RULES: { match: RegExp; id: string }[] = [
     match: /\bjewish\b|\bkosher\b|\bhasidic\b|\bglatt\b|\bsatmar\b/i,
     id: "jewish",
   },
-  // Many Chaldean/Iraqi spots are Yelp-tagged "Mediterranean", not Iraqi.
-  { match: /\bmiddle.?eastern|mediterranean|arab\b/i, id: "middle_eastern" },
+  // Shared Levantine foods. Not a nationality — see NAME_ETHNICITY_OVERRIDES
+  // for restaurants Yelp only labels this way.
+  {
+    match:
+      /\bmiddle.?eastern|mediterranean|arab\b|falafel|shawarma|\bknafeh\b|\bkanafeh\b|\bkunafa\b/i,
+    id: "middle_eastern",
+  },
   {
     match: /\balbanian\b|cka ka qellu|çak?or|gurra\b|byrek|qofte\b/i,
     id: "albanian",
@@ -118,6 +130,30 @@ const CATEGORY_ETHNICITY_RULES: { match: RegExp; id: string }[] = [
   { match: /\bbritish\b|irish\b/i, id: "british" },
 ];
 
+/**
+ * Yelp often says only "Mediterranean", "Falafel", or "Middle Eastern".
+ * These names are a specific cuisine anyway.
+ */
+const NAME_ETHNICITY_OVERRIDES: { match: RegExp; id: string }[] = [
+  { match: /\btanoreen\b/i, id: "palestinian" },
+  { match: /\bayat\b/i, id: "palestinian" },
+  { match: /king of falafel/i, id: "palestinian" },
+  { match: /\bruzana\b/i, id: "palestinian" },
+  { match: /\bkaram restaurant\b/i, id: "lebanese" },
+  { match: /\balsalam restaurant\b/i, id: "lebanese" },
+  { match: /\bshaybani\b/i, id: "yemeni" },
+  { match: /\bmamoun'?s?\b/i, id: "syrian" },
+  { match: /antique garage/i, id: "turkish" },
+  { match: /\b12 chairs\b/i, id: "israeli" },
+  { match: /\b19 cleveland\b/i, id: "israeli" },
+  { match: /\bshoo shoo\b/i, id: "israeli" },
+  { match: /jack'?s wife freda/i, id: "israeli" },
+  { match: /\bsoom soom\b/i, id: "israeli" },
+  { match: /port sa'?id/i, id: "israeli" },
+  // Egyptian-style (fava) falafel; Yelp only says "Falafel".
+  { match: /\bzaad\b/i, id: "egyptian" },
+];
+
 function haystackFromBusiness(business: YelpBusiness): string {
   const parts = [
     business.name,
@@ -128,6 +164,10 @@ function haystackFromBusiness(business: YelpBusiness): string {
 
 /** Infer up to 2 ethnicity ids from free text (Yelp categories, POI category, name). */
 export function ethnicitiesFromText(text: string): string[] {
+  for (const rule of NAME_ETHNICITY_OVERRIDES) {
+    if (rule.match.test(text)) return [rule.id];
+  }
+
   const ids: string[] = [];
   for (const rule of CATEGORY_ETHNICITY_RULES) {
     if (!rule.match.test(text)) continue;
