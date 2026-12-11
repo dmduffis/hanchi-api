@@ -8,6 +8,7 @@ import { collectionsRouter } from "./routes/collections";
 import { journalRouter } from "./routes/journal";
 import { mediaRouter } from "./routes/media";
 import { poisRouter } from "./routes/pois";
+import { recommendationsRouter } from "./routes/recommendations";
 import { routesRouter } from "./routes/routes";
 import { searchRouter } from "./routes/search";
 import { stampsRouter } from "./routes/stamps";
@@ -28,6 +29,7 @@ app.get("/health", (_req, res) => {
 
 app.use("/communities", communitiesRouter);
 app.use("/pois", poisRouter);
+app.use("/recommendations", recommendationsRouter);
 app.use("/stamps", stampsRouter);
 app.use("/favorites", favoritesRouter);
 app.use("/collections", collectionsRouter);

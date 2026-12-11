@@ -36,6 +36,17 @@ enum MediaStatus {
   rejected
 }
 
+enum RecommendationKind {
+  restaurant
+  dish
+}
+
+enum RecommendationStatus {
+  pending
+  accepted
+  dismissed
+}
+
 model User {
   id                String             @id @default(cuid())
   email             String             @unique
@@ -53,6 +64,7 @@ model User {
   collections       Collection[]
   collectionFollows CollectionFollow[]
   mediaAssets       MediaAsset[]
+  recommendations   Recommendation[]
 }
 
 /// User-uploaded photo after validation + content moderation.
@@ -205,6 +217,30 @@ model CollectionFollow {
   @@unique([userId, collectionId])
   @@index([userId])
   @@index([collectionId])
+}
+
+/// A person-submitted restaurant or dish, reviewed before it joins the map.
+model Recommendation {
+  id          String               @id @default(cuid())
+  userId      String
+  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind        RecommendationKind
+  /// Restaurant name, whether or not it is already a POI.
+  name        String
+  address     String
+  latitude    Float
+  longitude   Float
+  /// 1–2 ethnicity ids for the restaurant.
+  ethnicities String[]             @default([])
+  dishName    String?
+  /// Set when the address lookup matched a restaurant already on the map.
+  poiId       String?
+  yelpId      String?
+  status      RecommendationStatus @default(pending)
+  createdAt   DateTime             @default(now())
+
+  @@index([userId, createdAt])
+  @@index([status])
 }
 
 model JournalEntry {

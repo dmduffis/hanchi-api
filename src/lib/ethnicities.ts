@@ -182,3 +182,23 @@ export function ethnicitiesFromText(text: string): string[] {
 export function ethnicitiesFromYelp(business: YelpBusiness): string[] {
   return ethnicitiesFromText(haystackFromBusiness(business));
 }
+
+const KNOWN_ETHNICITY_IDS = new Set<string>([
+  ...CATEGORY_ETHNICITY_RULES.map((rule) => rule.id),
+  ...NAME_ETHNICITY_OVERRIDES.map((rule) => rule.id),
+  "jordanian",
+]);
+
+/** Keep up to 2 known ethnicity ids from client or inferred input. */
+export function knownEthnicities(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const raw of value) {
+    if (typeof raw !== "string") continue;
+    const id = raw.trim().toLowerCase();
+    if (!KNOWN_ETHNICITY_IDS.has(id) || out.includes(id)) continue;
+    out.push(id);
+    if (out.length >= 2) break;
+  }
+  return out;
+}
