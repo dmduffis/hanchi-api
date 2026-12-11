@@ -62,35 +62,44 @@ function parseHeaderInt(response: Response, name: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-export async function searchYelpBusinesses(params: {
-  latitude: number;
-  longitude: number;
+type YelpSearchParams = {
   radiusMeters?: number;
   term?: string;
   categories?: string;
   limit?: number;
   offset?: number;
-}): Promise<YelpBusiness[]> {
+} & (
+  | { latitude: number; longitude: number; location?: never }
+  | { location: string; latitude?: never; longitude?: never }
+);
+
+export async function searchYelpBusinesses(
+  params: YelpSearchParams,
+): Promise<YelpBusiness[]> {
   const { businesses } = await searchYelpBusinessesDetailed(params);
   return businesses;
 }
 
-export async function searchYelpBusinessesDetailed(params: {
-  latitude: number;
-  longitude: number;
-  radiusMeters?: number;
-  term?: string;
-  categories?: string;
-  limit?: number;
-  offset?: number;
-}): Promise<YelpSearchResult> {
+export async function searchYelpBusinessesDetailed(
+  params: YelpSearchParams,
+): Promise<YelpSearchResult> {
   const url = new URL("https://api.yelp.com/v3/businesses/search");
-  url.searchParams.set("latitude", String(params.latitude));
-  url.searchParams.set("longitude", String(params.longitude));
-  url.searchParams.set(
-    "radius",
-    String(Math.min(params.radiusMeters ?? 1500, 40000)),
-  );
+  if ("location" in params && params.location) {
+    url.searchParams.set("location", params.location);
+    if (params.radiusMeters) {
+      url.searchParams.set(
+        "radius",
+        String(Math.min(params.radiusMeters, 40000)),
+      );
+    }
+  } else {
+    url.searchParams.set("latitude", String(params.latitude));
+    url.searchParams.set("longitude", String(params.longitude));
+    url.searchParams.set(
+      "radius",
+      String(Math.min(params.radiusMeters ?? 1500, 40000)),
+    );
+  }
   url.searchParams.set("limit", String(Math.min(params.limit ?? 20, 50)));
   if (params.offset) url.searchParams.set("offset", String(params.offset));
   if (params.term) url.searchParams.set("term", params.term);
@@ -146,8 +155,9 @@ export function formatYelpAddress(business: YelpBusiness): string | null {
 }
 
 export function formatYelpCategory(business: YelpBusiness): string {
-  return (
-    business.categories?.map((c) => c.title).filter(Boolean).join(", ") ||
-    "restaurant"
-  );
+  const titles =
+    business.categories
+      ?.map((c) => c.title)
+      .filter((title) => title && !/^middle[-\s]?eastern$/i.test(title)) ?? [];
+  return titles.join(", ") || "restaurant";
 }

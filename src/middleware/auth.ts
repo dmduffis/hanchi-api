@@ -68,5 +68,36 @@ export async function requireAuth(
   }
 }
 
+/**
+ * Sets userId when a valid session is present and continues either way.
+ * Public reads stay available when the caller is signed out.
+ */
+export async function optionalAuth(
+  req: Request,
+  _res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const header = req.header("authorization")?.trim() ?? "";
+    const match = /^Bearer\s+(.+)$/i.exec(header);
+    const token = match?.[1]?.trim();
+    if (!token) {
+      next();
+      return;
+    }
+    const supabase = getSupabaseAdmin();
+    const { data, error } = await supabase.auth.getUser(token);
+    if (!error && data.user) {
+      const appUser = await ensureAppUser(data.user);
+      const authed = req as AuthenticatedRequest;
+      authed.userId = appUser.id;
+      authed.userEmail = appUser.email;
+    }
+  } catch {
+    // A public page still loads when auth cannot be resolved.
+  }
+  next();
+}
+
 /** @deprecated Use requireAuth */
 export const stubAuth = requireAuth;
