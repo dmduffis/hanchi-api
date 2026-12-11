@@ -2,8 +2,7 @@
 /** Auto-generated from Wikipedia enclaves import — do not edit by hand. */
 export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
   "alafaya-florida": [
-    "palestinian",
-    "middle eastern"
+    "palestinian"
   ],
   "alameda-california": [
     "japanese",
@@ -22,8 +21,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "tacos"
   ],
   "anaheim-california": [
-    "yemeni",
-    "middle eastern"
+    "yemeni"
   ],
   "anaheim-hills-in-anaheim-california": [
     "persian",
@@ -34,8 +32,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "korean bbq"
   ],
   "apple-mountain-lake-virginia-and-other-areas-in-northern-virginia": [
-    "palestinian",
-    "middle eastern"
+    "palestinian"
   ],
   "argyle-chicago-illinois": [
     "vietnamese",
@@ -52,8 +49,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "greek"
   ],
   "astoria-queens-new-york-city": [
-    "palestinian",
-    "middle eastern"
+    "palestinian"
   ],
   "astoria-queens-new-york-city-new-york": [
     "albanian"
@@ -68,8 +64,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "south indian"
   ],
   "aurora-colorado-and-other-parts-of-greater-denver": [
-    "palestinian",
-    "middle eastern"
+    "palestinian"
   ],
   "bakersfield-california": [
     "basque",
@@ -84,8 +79,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "bengali"
   ],
   "bay-ridge-brooklyn-new-york-city": [
-    "palestinian",
-    "middle eastern"
+    "palestinian"
   ],
   "bay-st-louis-mississippi": [
     "vietnamese",
@@ -97,8 +91,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "lumpia"
   ],
   "bedford-texas": [
-    "palestinian",
-    "middle eastern"
+    "palestinian"
   ],
   "bellevue-washington": [
     "indian",
@@ -123,8 +116,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "banh mi"
   ],
   "binghamton-new-york": [
-    "kurdish",
-    "middle eastern"
+    "kurdish"
   ],
   "blue-hills-connecticut": [
     "caribbean",
@@ -158,8 +150,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "lumpia"
   ],
   "bridgeview-illinois-and-other-parts-of-chicagoland": [
-    "palestinian",
-    "middle eastern"
+    "palestinian"
   ],
   "brighton-beach-new-york-in-the-brooklyn-area": [
     "russian"
@@ -411,15 +402,13 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "italian"
   ],
   "coachella-california": [
-    "yemeni",
-    "middle eastern"
+    "yemeni"
   ],
   "columbia-maryland": [
     "pakistani"
   ],
   "columbus-ohio": [
-    "palestinian",
-    "middle eastern"
+    "palestinian"
   ],
   "coppell-texas": [
     "indian",
@@ -453,8 +442,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "banh mi"
   ],
   "dallas-texas-and-its-metro-area": [
-    "kurdish",
-    "middle eastern"
+    "kurdish"
   ],
   "daly-city-california": [
     "filipino",
@@ -465,12 +453,10 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "south indian"
   ],
   "dearborn-heights-michigan": [
-    "palestinian",
-    "middle eastern"
+    "palestinian"
   ],
   "dearborn-michigan": [
-    "palestinian",
-    "middle eastern"
+    "palestinian"
   ],
   "decoto-union-city-california": [
     "mexican",
@@ -507,8 +493,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "dim sum"
   ],
   "diablo-valley-in-contra-costa-county-california": [
-    "palestinian",
-    "middle eastern"
+    "palestinian"
   ],
   "doctor-philips-florida": [
     "indian",
@@ -542,8 +527,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "tacos"
   ],
   "east-oakland-california": [
-    "yemeni",
-    "middle eastern"
+    "yemeni"
   ],
   "east-oakland-oakland-california-especially-fruitvale": [
     "mexican",
@@ -596,8 +580,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "slovenian"
   ],
   "excelsior-district-san-francisco-california": [
-    "yemeni",
-    "middle eastern"
+    "yemeni"
   ],
   "fairfax-county-virginia": [
     "vietnamese",
@@ -612,8 +595,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "south indian"
   ],
   "feltonville-philadelphia-pennsylvania": [
-    "palestinian",
-    "middle eastern"
+    "palestinian"
   ],
   "folsom-california": [
     "indian",
@@ -635,8 +617,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "tacos"
   ],
   "foster-city-california": [
-    "palestinian",
-    "middle eastern"
+    "palestinian"
   ],
   "fredericksburg-texas-and-the-texas-hill-country": [
     "german"
@@ -679,8 +660,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "iranian"
   ],
   "glendale-california-and-nearby-atwater-village-los-angeles-see-also-distribution": [
-    "armenian",
-    "middle eastern"
+    "armenian"
   ],
   "great-neck-new-york": [
     "persian",
@@ -763,8 +743,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "sushi"
   ],
   "houston-texas": [
-    "kurdish",
-    "middle eastern"
+    "kurdish"
   ],
   "houston-texas-and-its-eastern-southern-suburbs": [
     "mexican",
@@ -783,8 +762,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "tacos"
   ],
   "inkster-michigan": [
-    "yemeni",
-    "middle eastern"
+    "yemeni"
   ],
   "international-boulevard-oakland-california": [
     "laotian"
@@ -854,8 +832,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "korean bbq"
   ],
   "lackawanna-new-york": [
-    "yemeni",
-    "middle eastern"
+    "yemeni"
   ],
   "lake-worth-beach-florida": [
     "finnish"
@@ -891,13 +868,11 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "west african"
   ],
   "little-arabia-anaheim-california": [
-    "middle eastern",
     "arabic",
     "shawarma"
   ],
   "little-armenia-in-los-angeles-california": [
-    "armenian",
-    "middle eastern"
+    "armenian"
   ],
   "little-asia-plano-texas": [
     "asian"
@@ -1037,8 +1012,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "italian"
   ],
   "little-yemen-the-bronx-new-york-city": [
-    "yemeni",
-    "middle eastern"
+    "yemeni"
   ],
   "logan-heights-san-diego-california": [
     "mexican",
@@ -1052,8 +1026,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "romanian"
   ],
   "los-angeles-california": [
-    "kurdish",
-    "middle eastern"
+    "kurdish"
   ],
   "los-serranos-chino-hills-california": [
     "mexican",
@@ -1119,8 +1092,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "tacos"
   ],
   "miami-dade-county-florida": [
-    "yemeni",
-    "middle eastern"
+    "yemeni"
   ],
   "mid-cities-texas": [
     "mexican",
@@ -1188,8 +1160,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "south indian"
   ],
   "nashville-tennessee": [
-    "kurdish",
-    "middle eastern"
+    "kurdish"
   ],
   "new-britain-connecticut-largest-polish-community-percentage-wise-in-the-u-s": [
     "polish"
@@ -1215,8 +1186,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "south indian"
   ],
   "niles-illinois": [
-    "assyrian",
-    "middle eastern"
+    "assyrian"
   ],
   "norcross-georgia": [
     "pakistani"
@@ -1237,8 +1207,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "tacos"
   ],
   "north-olmsted-ohio-and-other-areas-in-greater-cleveland": [
-    "palestinian",
-    "middle eastern"
+    "palestinian"
   ],
   "north-side-chicago-illinois": [
     "thai",
@@ -1248,8 +1217,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "romanian"
   ],
   "north-york-toronto-canada-growing-mexican-salvadoran-colombian-and-ecuadorean-po": [
-    "yemeni",
-    "middle eastern"
+    "yemeni"
   ],
   "northeast-calgary-alberta-and-certain-areas-in-suburban-northwest-and-southwest-": [
     "indian",
@@ -1299,8 +1267,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "deli"
   ],
   "orchard-lake-village-michigan": [
-    "assyrian",
-    "middle eastern"
+    "assyrian"
   ],
   "over-the-rhine-cincinnati-ohio": [
     "german"
@@ -1333,8 +1300,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "lumpia"
   ],
   "phoenix-arizona": [
-    "assyrian",
-    "middle eastern"
+    "assyrian"
   ],
   "pittsburg-california": [
     "mexican",
@@ -1476,12 +1442,10 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "pacific islander"
   ],
   "san-diego-county-california": [
-    "assyrian",
-    "middle eastern"
+    "assyrian"
   ],
   "san-fernando-valley-california": [
-    "armenian",
-    "middle eastern"
+    "armenian"
   ],
   "san-jose-california": [
     "vietnamese",
@@ -1505,8 +1469,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "tacos"
   ],
   "santa-barbara-california-ventura-county-california-region-in-southern-california": [
-    "kurdish",
-    "middle eastern"
+    "kurdish"
   ],
   "santa-clara-california": [
     "indian",
@@ -1537,8 +1500,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "german"
   ],
   "skokie-illinois": [
-    "assyrian",
-    "middle eastern"
+    "assyrian"
   ],
   "small-sections-of-scottsdale-arizona": [
     "albanian"
@@ -1588,8 +1550,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "finnish"
   ],
   "sterling-heights-michigan": [
-    "assyrian",
-    "middle eastern"
+    "assyrian"
   ],
   "stockton-california": [
     "laotian"
@@ -1655,8 +1616,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "italian"
   ],
   "toronto-canada": [
-    "assyrian",
-    "middle eastern"
+    "assyrian"
   ],
   "toronto-on": [
     "russian"
@@ -1689,8 +1649,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "south indian"
   ],
   "turlock-california-assyrians-make-up-the-majority-of-the-iranian-diaspora-in-tur": [
-    "assyrian",
-    "middle eastern"
+    "assyrian"
   ],
   "twin-cities-minnesota": [
     "russian"
@@ -1742,12 +1701,10 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "south indian"
   ],
   "watertown-massachusetts": [
-    "armenian",
-    "middle eastern"
+    "armenian"
   ],
   "watertown-massachusetts-suburb-of-boston": [
-    "kurdish",
-    "middle eastern"
+    "kurdish"
   ],
   "watsonville-california": [
     "mexican",
@@ -1761,8 +1718,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "south indian"
   ],
   "west-bloomfield-township-michigan": [
-    "assyrian",
-    "middle eastern"
+    "assyrian"
   ],
   "west-covina-california-centered-on-manila-way-on-amar-rd-and-azusa-ave": [
     "filipino",
@@ -1772,12 +1728,10 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "russian"
   ],
   "west-oakland-oakland-california": [
-    "yemeni",
-    "middle eastern"
+    "yemeni"
   ],
   "west-san-jose-in-san-jose-california": [
-    "palestinian",
-    "middle eastern"
+    "palestinian"
   ],
   "west-valley-city-utah": [
     "filipino",
@@ -1813,8 +1767,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
     "tacos"
   ],
   "windsor-ontario": [
-    "assyrian",
-    "middle eastern"
+    "assyrian"
   ],
   "winnipeg-manitoba": [
     "filipino",
@@ -1841,8 +1794,7 @@ export const WIKI_COMMUNITY_SEARCH_TERMS: Record<string, string[]> = {
 
 export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
   "alafaya-florida": [
-    "palestinian",
-    "middle_eastern"
+    "palestinian"
   ],
   "alameda-california": [
     "japanese"
@@ -1854,19 +1806,16 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "mexican"
   ],
   "anaheim-california": [
-    "yemeni",
-    "middle_eastern"
+    "yemeni"
   ],
   "anaheim-hills-in-anaheim-california": [
-    "iranian",
-    "middle_eastern"
+    "iranian"
   ],
   "annandale-virginia": [
     "korean"
   ],
   "apple-mountain-lake-virginia-and-other-areas-in-northern-virginia": [
-    "palestinian",
-    "middle_eastern"
+    "palestinian"
   ],
   "argyle-chicago-illinois": [
     "vietnamese"
@@ -1881,8 +1830,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "greek"
   ],
   "astoria-queens-new-york-city": [
-    "palestinian",
-    "middle_eastern"
+    "palestinian"
   ],
   "astoria-queens-new-york-city-new-york": [
     "albanian"
@@ -1894,8 +1842,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "indian"
   ],
   "aurora-colorado-and-other-parts-of-greater-denver": [
-    "palestinian",
-    "middle_eastern"
+    "palestinian"
   ],
   "bakersfield-california": [
     "spanish"
@@ -1907,8 +1854,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "bangladeshi"
   ],
   "bay-ridge-brooklyn-new-york-city": [
-    "palestinian",
-    "middle_eastern"
+    "palestinian"
   ],
   "bay-st-louis-mississippi": [
     "vietnamese"
@@ -1917,8 +1863,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "filipino"
   ],
   "bedford-texas": [
-    "palestinian",
-    "middle_eastern"
+    "palestinian"
   ],
   "bellevue-washington": [
     "indian"
@@ -1927,14 +1872,13 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "japanese"
   ],
   "beverly-hills-california": [
-    "iranian",
-    "middle_eastern"
+    "iranian"
   ],
   "biloxi-mississippi": [
     "vietnamese"
   ],
   "binghamton-new-york": [
-    "middle_eastern"
+    "kurdish"
   ],
   "blue-hills-connecticut": [
     "jamaican",
@@ -1964,8 +1908,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "filipino"
   ],
   "bridgeview-illinois-and-other-parts-of-chicagoland": [
-    "palestinian",
-    "middle_eastern"
+    "palestinian"
   ],
   "brighton-beach-new-york-in-the-brooklyn-area": [
     "russian"
@@ -1981,9 +1924,6 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
   ],
   "burnaby-british-columbia": [
     "indian"
-  ],
-  "butte-montana": [
-    "british"
   ],
   "cabrillo-28-palms-sundale-and-some-parts-of-irvington-in-fremont-california": [
     "mexican"
@@ -2163,9 +2103,6 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
   "cinco-ranch-texas": [
     "pakistani"
   ],
-  "cleveland-ohio": [
-    "british"
-  ],
   "cleveland-ohio-parma": [
     "greek"
   ],
@@ -2173,15 +2110,13 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "italian"
   ],
   "coachella-california": [
-    "yemeni",
-    "middle_eastern"
+    "yemeni"
   ],
   "columbia-maryland": [
     "pakistani"
   ],
   "columbus-ohio": [
-    "palestinian",
-    "middle_eastern"
+    "palestinian"
   ],
   "coppell-texas": [
     "indian"
@@ -2205,7 +2140,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "vietnamese"
   ],
   "dallas-texas-and-its-metro-area": [
-    "middle_eastern"
+    "kurdish"
   ],
   "daly-city-california": [
     "filipino"
@@ -2213,16 +2148,11 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
   "daybreak-south-jordan-utah": [
     "indian"
   ],
-  "deadwood-south-dakota": [
-    "british"
-  ],
   "dearborn-heights-michigan": [
-    "palestinian",
-    "middle_eastern"
+    "palestinian"
   ],
   "dearborn-michigan": [
-    "palestinian",
-    "middle_eastern"
+    "palestinian"
   ],
   "decoto-union-city-california": [
     "mexican"
@@ -2253,8 +2183,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "taiwanese"
   ],
   "diablo-valley-in-contra-costa-county-california": [
-    "palestinian",
-    "middle_eastern"
+    "palestinian"
   ],
   "doctor-philips-florida": [
     "indian"
@@ -2279,8 +2208,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "mexican"
   ],
   "east-oakland-california": [
-    "yemeni",
-    "middle_eastern"
+    "yemeni"
   ],
   "east-oakland-oakland-california-especially-fruitvale": [
     "mexican"
@@ -2313,8 +2241,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "indian"
   ],
   "excelsior-district-san-francisco-california": [
-    "yemeni",
-    "middle_eastern"
+    "yemeni"
   ],
   "fairfax-county-virginia": [
     "vietnamese"
@@ -2326,8 +2253,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "indian"
   ],
   "feltonville-philadelphia-pennsylvania": [
-    "palestinian",
-    "middle_eastern"
+    "palestinian"
   ],
   "folsom-california": [
     "indian"
@@ -2342,8 +2268,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "mexican"
   ],
   "foster-city-california": [
-    "palestinian",
-    "middle_eastern"
+    "palestinian"
   ],
   "fredericksburg-texas-and-the-texas-hill-country": [
     "german"
@@ -2360,33 +2285,23 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
   "fullerton-california": [
     "korean"
   ],
-  "gallia-county-ohio": [
-    "british"
-  ],
   "gardena-california": [
     "japanese"
   ],
   "glendale-california": [
-    "iranian",
-    "middle_eastern"
+    "iranian"
   ],
   "glendale-california-and-nearby-atwater-village-los-angeles-see-also-distribution": [
-    "middle_eastern"
-  ],
-  "grass-valley-california": [
-    "british"
+    "armenian"
   ],
   "great-neck-new-york": [
-    "iranian",
-    "middle_eastern"
+    "iranian"
   ],
   "greater-austin-texas": [
-    "iranian",
-    "middle_eastern"
+    "iranian"
   ],
   "greater-vancouver-british-columbia": [
-    "iranian",
-    "middle_eastern"
+    "iranian"
   ],
   "greek-town-omaha-nebraska": [
     "greek"
@@ -2437,7 +2352,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "japanese"
   ],
   "houston-texas": [
-    "middle_eastern"
+    "kurdish"
   ],
   "houston-texas-and-its-eastern-southern-suburbs": [
     "mexican"
@@ -2449,8 +2364,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "mexican"
   ],
   "inkster-michigan": [
-    "yemeni",
-    "middle_eastern"
+    "yemeni"
   ],
   "irvine-california": [
     "korean"
@@ -2501,8 +2415,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "korean"
   ],
   "lackawanna-new-york": [
-    "yemeni",
-    "middle_eastern"
+    "yemeni"
   ],
   "lakewood-new-jersey": [
     "israeli"
@@ -2527,12 +2440,11 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "senegalese"
   ],
   "little-arabia-anaheim-california": [
-    "middle_eastern",
     "lebanese",
     "yemeni"
   ],
   "little-armenia-in-los-angeles-california": [
-    "middle_eastern"
+    "armenian"
   ],
   "little-asia-plano-texas": [
     "chinese"
@@ -2637,8 +2549,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "italian"
   ],
   "little-yemen-the-bronx-new-york-city": [
-    "yemeni",
-    "middle_eastern"
+    "yemeni"
   ],
   "logan-heights-san-diego-california": [
     "mexican"
@@ -2647,7 +2558,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "hawaiian"
   ],
   "los-angeles-california": [
-    "middle_eastern"
+    "kurdish"
   ],
   "los-serranos-chino-hills-california": [
     "mexican"
@@ -2692,17 +2603,13 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "mexican"
   ],
   "miami-dade-county-florida": [
-    "yemeni",
-    "middle_eastern"
+    "yemeni"
   ],
   "mid-cities-texas": [
     "mexican"
   ],
   "milton-ontario": [
     "pakistani"
-  ],
-  "mineral-point-wisconsin": [
-    "british"
   ],
   "mississauga-chinese-centre-mississauga-ontario": [
     "chinese",
@@ -2751,7 +2658,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "indian"
   ],
   "nashville-tennessee": [
-    "middle_eastern"
+    "kurdish"
   ],
   "new-britain-connecticut-largest-polish-community-percentage-wise-in-the-u-s": [
     "polish"
@@ -2774,8 +2681,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "indian"
   ],
   "niles-illinois": [
-    "iraqi",
-    "middle_eastern"
+    "iraqi"
   ],
   "norcross-georgia": [
     "pakistani"
@@ -2793,15 +2699,13 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "mexican"
   ],
   "north-olmsted-ohio-and-other-areas-in-greater-cleveland": [
-    "palestinian",
-    "middle_eastern"
+    "palestinian"
   ],
   "north-side-chicago-illinois": [
     "thai"
   ],
   "north-york-toronto-canada-growing-mexican-salvadoran-colombian-and-ecuadorean-po": [
-    "yemeni",
-    "middle_eastern"
+    "yemeni"
   ],
   "northeast-calgary-alberta-and-certain-areas-in-suburban-northwest-and-southwest-": [
     "indian"
@@ -2817,9 +2721,6 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
   ],
   "novato-california": [
     "salvadoran"
-  ],
-  "oakland-california-etimated-10-000-yemenis": [
-    "british"
   ],
   "oakland-chinatown-oakland-california": [
     "chinese",
@@ -2841,8 +2742,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "israeli"
   ],
   "orchard-lake-village-michigan": [
-    "iraqi",
-    "middle_eastern"
+    "iraqi"
   ],
   "over-the-rhine-cincinnati-ohio": [
     "german"
@@ -2869,8 +2769,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "filipino"
   ],
   "phoenix-arizona": [
-    "iraqi",
-    "middle_eastern"
+    "iraqi"
   ],
   "pittsburg-california": [
     "mexican"
@@ -2921,15 +2820,13 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "spanish"
   ],
   "research-triangle-north-carolina": [
-    "iranian",
-    "middle_eastern"
+    "iranian"
   ],
   "reynoldston-new-york-in-franklin-county-new-york-facing-quebec-canada": [
     "french"
   ],
   "richmond-hill-ontario": [
-    "iranian",
-    "middle_eastern"
+    "iranian"
   ],
   "richmond-hill-queens-new-york-city": [
     "indian"
@@ -2941,8 +2838,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "israeli"
   ],
   "roseville-california": [
-    "iranian",
-    "middle_eastern"
+    "iranian"
   ],
   "saddle-ridge-calgary-alberta": [
     "pakistani"
@@ -2954,8 +2850,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "hawaiian"
   ],
   "san-antonio-texas": [
-    "iranian",
-    "middle_eastern"
+    "iranian"
   ],
   "san-antonio-uvalde-texas-areas": [
     "mexican"
@@ -2963,15 +2858,11 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
   "san-bernardino-california": [
     "mexican"
   ],
-  "san-diego-california-metro-area": [
-    "british"
-  ],
   "san-diego-county-california": [
-    "iraqi",
-    "middle_eastern"
+    "iraqi"
   ],
   "san-fernando-valley-california": [
-    "middle_eastern"
+    "armenian"
   ],
   "san-jose-california": [
     "vietnamese"
@@ -2986,7 +2877,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "mexican"
   ],
   "santa-barbara-california-ventura-county-california-region-in-southern-california": [
-    "middle_eastern"
+    "kurdish"
   ],
   "santa-clara-california": [
     "indian"
@@ -3006,12 +2897,8 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
   "serbin-texas": [
     "german"
   ],
-  "sharon-pennsylvania": [
-    "british"
-  ],
   "skokie-illinois": [
-    "iraqi",
-    "middle_eastern"
+    "iraqi"
   ],
   "small-sections-of-scottsdale-arizona": [
     "albanian"
@@ -3044,12 +2931,10 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "pakistani"
   ],
   "sterling-heights-michigan": [
-    "iraqi",
-    "middle_eastern"
+    "iraqi"
   ],
   "suburban-san-diego-california": [
-    "iranian",
-    "middle_eastern"
+    "iranian"
   ],
   "sugar-land-texas": [
     "indian"
@@ -3062,9 +2947,6 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
   ],
   "surrey-british-columbia": [
     "indian"
-  ],
-  "tangier-island-virginia": [
-    "british"
   ],
   "teterboro-new-jersey": [
     "italian"
@@ -3091,8 +2973,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "italian"
   ],
   "toronto-canada": [
-    "iraqi",
-    "middle_eastern"
+    "iraqi"
   ],
   "toronto-on": [
     "russian"
@@ -3116,8 +2997,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "indian"
   ],
   "turlock-california-assyrians-make-up-the-majority-of-the-iranian-diaspora-in-tur": [
-    "iraqi",
-    "middle_eastern"
+    "iraqi"
   ],
   "twin-cities-minnesota": [
     "russian"
@@ -3159,10 +3039,10 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "indian"
   ],
   "watertown-massachusetts": [
-    "middle_eastern"
+    "armenian"
   ],
   "watertown-massachusetts-suburb-of-boston": [
-    "middle_eastern"
+    "kurdish"
   ],
   "watsonville-california": [
     "mexican"
@@ -3171,8 +3051,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "indian"
   ],
   "west-bloomfield-township-michigan": [
-    "iraqi",
-    "middle_eastern"
+    "iraqi"
   ],
   "west-covina-california-centered-on-manila-way-on-amar-rd-and-azusa-ave": [
     "filipino"
@@ -3181,12 +3060,10 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "russian"
   ],
   "west-oakland-oakland-california": [
-    "yemeni",
-    "middle_eastern"
+    "yemeni"
   ],
   "west-san-jose-in-san-jose-california": [
-    "palestinian",
-    "middle_eastern"
+    "palestinian"
   ],
   "west-valley-city-utah": [
     "filipino"
@@ -3219,8 +3096,7 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "mexican"
   ],
   "windsor-ontario": [
-    "iraqi",
-    "middle_eastern"
+    "iraqi"
   ],
   "winnipeg-manitoba": [
     "filipino"
@@ -3232,13 +3108,42 @@ export const WIKI_COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "albanian"
   ],
   "yonge-street-in-north-york-toronto-ontario": [
-    "iranian",
-    "middle_eastern"
+    "iranian"
   ],
   "yorktown-new-york": [
     "italian"
   ],
   "yuba-city-california": [
     "indian"
+  ],
+  "butte-montana": [
+    "british"
+  ],
+  "cleveland-ohio": [
+    "british"
+  ],
+  "deadwood-south-dakota": [
+    "british"
+  ],
+  "gallia-county-ohio": [
+    "british"
+  ],
+  "grass-valley-california": [
+    "british"
+  ],
+  "mineral-point-wisconsin": [
+    "british"
+  ],
+  "oakland-california-etimated-10-000-yemenis": [
+    "british"
+  ],
+  "san-diego-california-metro-area": [
+    "british"
+  ],
+  "sharon-pennsylvania": [
+    "british"
+  ],
+  "tangier-island-virginia": [
+    "british"
   ]
 };

@@ -56,7 +56,9 @@ const CATEGORY_ETHNICITY_RULES: { match: RegExp; id: string }[] = [
   { match: /\bnigerian\b/i, id: "nigerian" },
   { match: /\bsomali\b/i, id: "somali" },
   { match: /\bwest.?african|\bafrican\b/i, id: "west_african" },
-  { match: /\begyptian\b|koshari\b/i, id: "egyptian" },
+  { match: /\begyptian\b|koshari\b|koshary\b/i, id: "egyptian" },
+  { match: /\barmenian\b|\barmenia\b/i, id: "armenian" },
+  { match: /\bkurdish\b|\bkurdistan\b|\bkurds\b/i, id: "kurdish" },
   { match: /\blebanese\b/i, id: "lebanese" },
   // Al-Sham is Greater Syria / Damascus, not Palestine.
   { match: /\bsyrian\b|\bal[- ]?sham\b/i, id: "syrian" },
@@ -64,12 +66,12 @@ const CATEGORY_ETHNICITY_RULES: { match: RegExp; id: string }[] = [
     // Nationality, cities, and dishes that are actually Palestinian.
     // Falafel, shawarma, and knafeh are Levantine — they are not a nationality.
     match:
-      /\bpalestin\w*\b|\bgaza\b|\bghazza\b|\bnablus\b|\bnabulsi\b|\bramallah\b|\bjenin\b|\bmusakhan\b|\bmsakhan\b|\bmaqluba\b|\bmaqlouba\b|\bmakloubeh?\b|\bal[- ]?aqsa\b|\bal[- ]?quds\b/i,
+      /\bpalestin\w*\b|\bfalasteen\b|\bfalastin\b|\bfilastin\b|\bgaza\b|\bghazza\b|\bnablus\b|\bnabulsi\b|\bramallah\b|\bjenin\b|\bmusakhan\b|\bmsakhan\b|\bmaqluba\b|\bmaqlouba\b|\bmakloubeh?\b|\bal[- ]?aqsa\b|\bal[- ]?quds\b/i,
     id: "palestinian",
   },
   {
     match:
-      /\byemeni\b|\byemen\b|\byemenat\b|\baden\b|tihama|\bazal\b|sheeba|\bsheba\b|saltah|fahsa|fahsah|mandi\b|haneeth|bint.?al.?sahn|\bharaz\b|\bqahwah\b/i,
+      /\byemeni\b|\byemen\b|\byemenat\b|\baden\b|tihama|\bazal\b|sheeba|\bsheba\b|saltah|fahsa|fahsah|mandi\b|haneeth|bint.?al.?sahn|\bharaz\b|\bqahwah\b|hadram(?:out|aut|i)\b|hadhramaut|\balyemeni\b/i,
     id: "yemeni",
   },
   {
@@ -85,13 +87,6 @@ const CATEGORY_ETHNICITY_RULES: { match: RegExp; id: string }[] = [
   {
     match: /\bjewish\b|\bkosher\b|\bhasidic\b|\bglatt\b|\bsatmar\b/i,
     id: "jewish",
-  },
-  // Shared Levantine foods. Not a nationality — see NAME_ETHNICITY_OVERRIDES
-  // for restaurants Yelp only labels this way.
-  {
-    match:
-      /\bmiddle.?eastern|mediterranean|arab\b|falafel|shawarma|\bknafeh\b|\bkanafeh\b|\bkunafa\b/i,
-    id: "middle_eastern",
   },
   {
     match: /\balbanian\b|cka ka qellu|çak?or|gurra\b|byrek|qofte\b/i,
@@ -152,25 +147,50 @@ const NAME_ETHNICITY_OVERRIDES: { match: RegExp; id: string }[] = [
   { match: /port sa'?id/i, id: "israeli" },
   // Egyptian-style (fava) falafel; Yelp only says "Falafel".
   { match: /\bzaad\b/i, id: "egyptian" },
+  { match: /\bzankou\b/i, id: "armenian" },
 ];
+
+/** Yelp labels that name a region or a shared dish, not an ethnic group. */
+const BROAD_REGIONAL =
+  /\bmiddle.?eastern\b|\bmediterranean\b|\barabic\b|\barab\b|\bfalafel\b|\bshawarma\b|\bknafeh\b|\bkanafeh\b|\bkunafa\b/i;
+
+function fold(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "");
+}
 
 function haystackFromBusiness(business: YelpBusiness): string {
   const parts = [
     business.name,
     ...(business.categories ?? []).flatMap((c) => [c.alias, c.title]),
   ];
-  return parts.filter(Boolean).join(" ");
+  return fold(parts.filter(Boolean).join(" "));
+}
+
+/**
+ * True when the text only describes a region or a shared dish
+ * (Middle Eastern, Mediterranean, shawarma) and no specific ethnicity.
+ */
+export function isBroadRegionalText(text: string): boolean {
+  const folded = fold(text);
+  return ethnicitiesFromText(folded).length === 0 && BROAD_REGIONAL.test(folded);
+}
+
+/** Restaurant text names a region or shared dish and no specific ethnic group. */
+export function isBroadRegionalBusiness(business: YelpBusiness): boolean {
+  const text = haystackFromBusiness(business);
+  return ethnicitiesFromText(text).length === 0 && BROAD_REGIONAL.test(text);
 }
 
 /** Infer up to 2 ethnicity ids from free text (Yelp categories, POI category, name). */
 export function ethnicitiesFromText(text: string): string[] {
+  const folded = fold(text);
   for (const rule of NAME_ETHNICITY_OVERRIDES) {
-    if (rule.match.test(text)) return [rule.id];
+    if (rule.match.test(folded)) return [rule.id];
   }
 
   const ids: string[] = [];
   for (const rule of CATEGORY_ETHNICITY_RULES) {
-    if (!rule.match.test(text)) continue;
+    if (!rule.match.test(folded)) continue;
     if (ids.includes(rule.id)) continue;
     ids.push(rule.id);
     if (ids.length >= 2) break;
