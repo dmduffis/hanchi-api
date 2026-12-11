@@ -70,11 +70,51 @@ export function sharesRestaurantCulture(
   userCultures: string[],
   restaurantEthnicities: string[],
 ): boolean {
+  const codes = restaurantCountryCodes(restaurantEthnicities);
+  if (codes.size === 0) return false;
+  return homeCultureCodes(userCultures).some((code) => codes.has(code));
+}
+
+/** Home cultures as lowercase ISO codes, in profile order. */
+export function homeCultureCodes(userCultures: string[]): string[] {
+  const out: string[] = [];
+  for (const raw of userCultures) {
+    const code = cultureCountryCode(raw);
+    if (!code || out.includes(code)) continue;
+    out.push(code);
+  }
+  return out;
+}
+
+/** First home culture, kept as a lowercase ISO code. */
+export function homeCultureCode(userCultures: string[]): string | null {
+  return homeCultureCodes(userCultures)[0] ?? null;
+}
+
+/**
+ * Cultures that should get their own circle.
+ * A person who also shares the restaurant still keeps their other culture.
+ */
+export function outsideCultureCodes(
+  userCultures: string[],
+  restaurantEthnicities: string[],
+): string[] {
+  const restaurant = restaurantCountryCodes(restaurantEthnicities);
+  return homeCultureCodes(userCultures).filter((code) => !restaurant.has(code));
+}
+
+function cultureCountryCode(raw: string): string | null {
+  const slug = raw.trim().toLowerCase();
+  if (!slug) return null;
+  if (/^[a-z]{2}$/.test(slug)) return slug;
+  return ETHNICITY_COUNTRY_CODES[slug] ?? null;
+}
+
+function restaurantCountryCodes(restaurantEthnicities: string[]): Set<string> {
   const codes = new Set<string>();
   for (const id of restaurantEthnicities) {
     const code = ETHNICITY_COUNTRY_CODES[id];
     if (code) codes.add(code);
   }
-  if (codes.size === 0) return false;
-  return userCultures.some((code) => codes.has(code.trim().toLowerCase()));
+  return codes;
 }

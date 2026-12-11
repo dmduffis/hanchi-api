@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import { listMyRecommendations } from "../lib/placeRecommends";
 import { prisma } from "../lib/prisma";
 import type { AuthenticatedRequest } from "../middleware/auth";
 import {
@@ -26,6 +27,21 @@ function mapUser(user: {
     intents: user.intents ?? [],
     cultures: user.cultures ?? [],
   };
+}
+
+/** GET /users/me/recommends — places this person recommended. */
+export async function listMyRecommendsHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const userId = (req as AuthenticatedRequest).userId;
+    const places = await listMyRecommendations(userId);
+    res.json(places);
+  } catch (err) {
+    next(err);
+  }
 }
 
 /** GET /users/me */

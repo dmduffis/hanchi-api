@@ -1,8 +1,12 @@
-import { sharesRestaurantCulture } from "./ethnicityCountries";
+import {
+  outsideCultureCodes,
+  sharesRestaurantCulture,
+} from "./ethnicityCountries";
 import { prisma } from "./prisma";
 
 const DAILY_LIMIT = 20;
 const NAMES_PER_SIDE = 8;
+const OTHER_CULTURES_LIMIT = 5;
 
 export type RecommendPerson = {
   id: string;
@@ -10,19 +14,120 @@ export type RecommendPerson = {
   fromCulture: boolean;
 };
 
+/** Recommendations from one home culture that is not the restaurant's. */
+export type RecommendCultureCount = {
+  countryCode: string;
+  count: number;
+};
+
 export type PlaceRecommendSummary = {
   total: number;
   fromCulture: number;
   fromOutside: number;
   people: RecommendPerson[];
+  /** Highest counts first. At most five, so the row stays a row. */
+  others: RecommendCultureCount[];
   mine: boolean;
 };
+
+function topCultureCounts(
+  counts: Map<string, number>,
+  pinned: string[],
+): RecommendCultureCount[] {
+  const ranked = [...counts.entries()].sort(
+    (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+  );
+  const pin = new Set(pinned);
+  const required = ranked.filter(([code]) => pin.has(code));
+  const rest = ranked.filter(([code]) => !pin.has(code));
+  const room = Math.max(OTHER_CULTURES_LIMIT - required.length, 0);
+  return [...required, ...rest.slice(0, room)].map(([countryCode, count]) => ({
+    countryCode,
+    count,
+  }));
+}
+
+export type MyPlaceRecommendation = {
+  id: string;
+  createdAt: string;
+  name: string;
+  poiId: string | null;
+  communityId: string | null;
+  communityName: string | null;
+  ethnicities: string[];
+};
+
+/** Places this person recommended, newest first. One row per place. */
+export async function listMyRecommendations(
+  userId: string,
+): Promise<MyPlaceRecommendation[]> {
+  const [endorsements, submissions] = await Promise.all([
+    prisma.placeRecommend.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        createdAt: true,
+        poi: {
+          select: {
+            id: true,
+            name: true,
+            communityId: true,
+            ethnicities: true,
+            community: { select: { name: true } },
+          },
+        },
+      },
+    }),
+    prisma.recommendation.findMany({
+      where: { userId, kind: "restaurant" },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        createdAt: true,
+        name: true,
+        ethnicities: true,
+        poiId: true,
+      },
+    }),
+  ]);
+
+  const endorsed = new Set(endorsements.map((row) => row.poi.id));
+  const places: MyPlaceRecommendation[] = endorsements.map((row) => ({
+    id: row.id,
+    createdAt: row.createdAt.toISOString(),
+    name: row.poi.name,
+    poiId: row.poi.id,
+    communityId: row.poi.communityId,
+    communityName: row.poi.community?.name ?? null,
+    ethnicities: row.poi.ethnicities ?? [],
+  }));
+
+  for (const row of submissions) {
+    if (row.poiId && endorsed.has(row.poiId)) continue;
+    places.push({
+      id: row.id,
+      createdAt: row.createdAt.toISOString(),
+      name: row.name,
+      poiId: row.poiId,
+      communityId: null,
+      communityName: null,
+      ethnicities: row.ethnicities ?? [],
+    });
+  }
+
+  places.sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  );
+  return places;
+}
 
 const emptySummary = (): PlaceRecommendSummary => ({
   total: 0,
   fromCulture: 0,
   fromOutside: 0,
   people: [],
+  others: [],
   mine: false,
 });
 
@@ -44,20 +149,29 @@ export async function placeRecommendSummary(
 
   const fromCulture: RecommendPerson[] = [];
   const fromOutside: RecommendPerson[] = [];
+  const outsideCounts = new Map<string, number>();
   let mine = false;
+  let viewerOutside: string[] = [];
   for (const row of rows) {
+    const cultures = row.user.cultures ?? [];
     const person: RecommendPerson = {
       id: row.user.id,
       displayName: row.user.displayName,
-      fromCulture: sharesRestaurantCulture(
-        row.user.cultures,
-        restaurantEthnicities,
-      ),
+      fromCulture: sharesRestaurantCulture(cultures, restaurantEthnicities),
     };
-    if (viewerId && person.id === viewerId) mine = true;
+    const outside = outsideCultureCodes(cultures, restaurantEthnicities);
+    if (viewerId && person.id === viewerId) {
+      mine = true;
+      viewerOutside = outside;
+    }
     if (person.fromCulture) fromCulture.push(person);
     else fromOutside.push(person);
+    for (const code of outside) {
+      outsideCounts.set(code, (outsideCounts.get(code) ?? 0) + 1);
+    }
   }
+
+  const others = topCultureCounts(outsideCounts, viewerOutside);
 
   return {
     total: rows.length,
@@ -67,6 +181,7 @@ export async function placeRecommendSummary(
       ...fromCulture.slice(0, NAMES_PER_SIDE),
       ...fromOutside.slice(0, NAMES_PER_SIDE),
     ],
+    others,
     mine,
   };
 }
