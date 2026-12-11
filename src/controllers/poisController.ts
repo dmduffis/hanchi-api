@@ -4,7 +4,12 @@ import {
   listPoisNear,
   mapPoi,
 } from "../lib/geo";
+import {
+  placeRecommendSummary,
+  recommendPlace,
+} from "../lib/placeRecommends";
 import { prisma } from "../lib/prisma";
+import type { AuthenticatedRequest } from "../middleware/auth";
 
 export async function listPoisHandler(
   req: Request,
@@ -88,9 +93,15 @@ export async function getPoiHandler(
     });
 
     const ethnicities = row.ethnicities ?? [];
+    const viewerId = (req as AuthenticatedRequest).userId;
 
     res.json({
       ...mapPoi(row),
+      recommends: await placeRecommendSummary(
+        id,
+        Array.isArray(ethnicities) ? ethnicities : [],
+        viewerId,
+      ),
       dishes: dishes.map((d) => ({
         id: d.id,
         poiId: d.poiId,
@@ -102,6 +113,25 @@ export async function getPoiHandler(
         ethnicities: Array.isArray(ethnicities) ? ethnicities.slice(0, 2) : [],
       })),
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function recommendPoiHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { id } = req.params;
+    const userId = (req as AuthenticatedRequest).userId;
+    const result = await recommendPlace(id, userId);
+    if ("status" in result) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.status(201).json(result);
   } catch (err) {
     next(err);
   }

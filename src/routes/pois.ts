@@ -1,7 +1,13 @@
 import { Router } from "express";
-import { getPoiHandler, listPoisHandler } from "../controllers/poisController";
+import {
+  getPoiHandler,
+  listPoisHandler,
+  recommendPoiHandler,
+} from "../controllers/poisController";
+import { optionalAuth, requireAuth } from "../middleware/auth";
 
 export const poisRouter = Router();
 
 poisRouter.get("/", listPoisHandler);
-poisRouter.get("/:id", getPoiHandler);
+poisRouter.get("/:id", optionalAuth, getPoiHandler);
+poisRouter.post("/:id/recommend", requireAuth, recommendPoiHandler);

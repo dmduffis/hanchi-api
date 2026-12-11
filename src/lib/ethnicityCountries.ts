@@ -1,0 +1,80 @@
+/** Restaurant culture ids → the ISO country codes people choose as home. */
+const ETHNICITY_COUNTRY_CODES: Record<string, string> = {
+  korean: "kr",
+  japanese: "jp",
+  chinese: "cn",
+  taiwanese: "tw",
+  filipino: "ph",
+  vietnamese: "vn",
+  thai: "th",
+  indonesian: "id",
+  malaysian: "my",
+  indian: "in",
+  pakistani: "pk",
+  bangladeshi: "bd",
+  nepali: "np",
+  afghan: "af",
+  mexican: "mx",
+  colombian: "co",
+  dominican: "do",
+  ecuadorian: "ec",
+  peruvian: "pe",
+  venezuelan: "ve",
+  cuban: "cu",
+  puerto_rican: "pr",
+  jamaican: "jm",
+  haitian: "ht",
+  guyanese: "gy",
+  trinidadian: "tt",
+  caribbean: "jm",
+  senegalese: "sn",
+  ghanaian: "gh",
+  liberian: "lr",
+  ethiopian: "et",
+  nigerian: "ng",
+  somali: "so",
+  egyptian: "eg",
+  lebanese: "lb",
+  syrian: "sy",
+  palestinian: "ps",
+  yemeni: "ye",
+  iraqi: "iq",
+  moroccan: "ma",
+  turkish: "tr",
+  iranian: "ir",
+  israeli: "il",
+  middle_eastern: "lb",
+  albanian: "al",
+  greek: "gr",
+  serbian: "rs",
+  bosnian: "ba",
+  croatian: "hr",
+  romanian: "ro",
+  italian: "it",
+  polish: "pl",
+  ukrainian: "ua",
+  russian: "ru",
+  german: "de",
+  french: "fr",
+  spanish: "es",
+  brazilian: "br",
+  portuguese: "pt",
+  salvadoran: "sv",
+  guatemalan: "gt",
+  jordanian: "jo",
+  british: "gb",
+};
+
+/** True when one of the person's home cultures matches the restaurant. */
+export function sharesRestaurantCulture(
+  userCultures: string[],
+  restaurantEthnicities: string[],
+): boolean {
+  const codes = new Set<string>();
+  for (const id of restaurantEthnicities) {
+    const code = ETHNICITY_COUNTRY_CODES[id];
+    if (code) codes.add(code);
+  }
+  if (codes.size === 0) return false;
+  return userCultures.some((code) => codes.has(code.trim().toLowerCase()));
+}
