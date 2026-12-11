@@ -1,5 +1,8 @@
 import { prisma } from "./prisma";
-import { ethnicitiesFromYelp } from "./ethnicities";
+import {
+  ethnicitiesFromYelp,
+  isBroadRegionalBusiness,
+} from "./ethnicities";
 import { DEFAULT_COMMUNITY_SYNC_RADIUS_M } from "./communityBounds";
 import {
   WIKI_COMMUNITY_ETHNICITIES,
@@ -61,12 +64,11 @@ const COMMUNITY_SEARCH_TERMS: Record<string, string | string[]> = {
     "greek",
     "albanian",
     "palestinian",
-    "middle eastern",
     "mediterranean",
   ],
-  "little-egypt": ["egyptian", "middle eastern", "mediterranean"],
-  "little-yemen": ["yemeni", "middle eastern", "arabic", "mediterranean"],
-  "little-palestine": ["palestinian", "middle eastern", "mediterranean"],
+  "little-egypt": ["egyptian"],
+  "little-yemen": ["yemeni", "arabic", "mediterranean"],
+  "little-palestine": ["palestinian", "mediterranean"],
   "little-guyana-queens": ["guyanese", "roti"],
   "little-guyana-bronx": ["guyanese", "roti"],
   "guyana-gateway": ["guyanese", "roti"],
@@ -79,7 +81,6 @@ const COMMUNITY_SEARCH_TERMS: Record<string, string | string[]> = {
   "koreatown-nassau": ["korean", "korean bbq"],
   "little-arabia-dearborn": [
     "lebanese",
-    "middle eastern",
     "mediterranean",
     "arabic",
     "shawarma",
@@ -92,13 +93,11 @@ const COMMUNITY_SEARCH_TERMS: Record<string, string | string[]> = {
     "fahsa",
     "haraz",
     "qahwah",
-    "middle eastern",
     "arabic",
   ],
   "little-baghdad-sterling-heights": [
     "iraqi",
     "chaldean",
-    "middle eastern",
     "mediterranean",
     "arabic",
     "kebab",
@@ -124,7 +123,6 @@ const COMMUNITY_SEARCH_TERMS: Record<string, string | string[]> = {
     "ethiopian restaurant",
   ],
   "little-arabia-anaheim": [
-    "middle eastern",
     "mediterranean",
     "lebanese",
     "syrian",
@@ -143,7 +141,6 @@ const COMMUNITY_SEARCH_TERMS: Record<string, string | string[]> = {
   "little-village-chicago": ["mexican", "tacos"],
   "pilsen-chicago": ["mexican", "tacos"],
   "bridgeview-chicago": [
-    "middle eastern",
     "mediterranean",
     "palestinian",
     "lebanese",
@@ -175,7 +172,7 @@ const COMMUNITY_SEARCH_TERMS: Record<string, string | string[]> = {
   "chinatown-quincy": ["chinese", "dim sum", "chinese restaurant"],
   "chinatown-malden": ["chinese", "dim sum", "chinese restaurant"],
   "east-boston": ["salvadoran", "pupusas", "latin american"],
-  "watertown-boston": ["armenian", "middle eastern", "armenian restaurant"],
+  "watertown-boston": ["armenian", "armenian restaurant"],
   "somerville-boston": [
     "brazilian",
     "churrascaria",
@@ -283,7 +280,6 @@ const COMMUNITY_SEARCH_TERMS: Record<string, string | string[]> = {
   "upper-darby-philly": ["korean", "vietnamese", "korean restaurant"],
   "feltonville-philadelphia-pennsylvania": [
     "palestinian",
-    "middle eastern",
     "lebanese",
   ],
   "northeast-philly-russian": ["russian", "ukrainian", "eastern european"],
@@ -359,13 +355,12 @@ const COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "greek",
     "albanian",
     "palestinian",
-    "middle_eastern",
   ],
   // Hasidic Satmar village — not Israeli; wiki meta incorrectly maps Jews → IL.
   "kiryas-joel-new-york-near-monroe-new-york": ["jewish"],
-  "little-egypt": ["egyptian", "middle_eastern"],
-  "little-yemen": ["yemeni", "middle_eastern"],
-  "little-palestine": ["palestinian", "middle_eastern", "lebanese"],
+  "little-egypt": ["egyptian"],
+  "little-yemen": ["yemeni"],
+  "little-palestine": ["palestinian", "lebanese"],
   "little-guyana-queens": ["guyanese"],
   "little-guyana-bronx": ["guyanese"],
   "guyana-gateway": ["guyanese"],
@@ -381,10 +376,9 @@ const COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "lebanese",
     "palestinian",
     "iraqi",
-    "middle_eastern",
   ],
-  "yemeni-south-end-dearborn": ["yemeni", "middle_eastern"],
-  "little-baghdad-sterling-heights": ["iraqi", "middle_eastern"],
+  "yemeni-south-end-dearborn": ["yemeni"],
+  "little-baghdad-sterling-heights": ["iraqi"],
   "banglatown-hamtramck": ["bangladeshi", "indian", "pakistani"],
   "mexicantown-detroit": ["mexican"],
   "koreatown-la": ["korean"],
@@ -397,7 +391,6 @@ const COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "syrian",
     "palestinian",
     "yemeni",
-    "middle_eastern",
   ],
   "little-saigon-orange-county-california": ["vietnamese"],
   "little-saigon-westminster": ["vietnamese"],
@@ -411,7 +404,6 @@ const COMMUNITY_ETHNICITIES: Record<string, string[]> = {
     "lebanese",
     "yemeni",
     "iraqi",
-    "middle_eastern",
   ],
   "albany-park-chicago": ["korean"],
   "greektown-chicago": ["greek"],
@@ -438,7 +430,7 @@ const COMMUNITY_ETHNICITIES: Record<string, string[]> = {
   "chinatown-quincy": ["chinese"],
   "chinatown-malden": ["chinese"],
   "east-boston": ["salvadoran"],
-  "watertown-boston": ["armenian", "middle_eastern"],
+  "watertown-boston": ["armenian"],
   "somerville-boston": ["brazilian"],
   "chinatown-washington-d-c": ["chinese"],
   "little-ethiopia-shaw-washington-d-c": ["ethiopian"],
@@ -746,10 +738,15 @@ async function upsertYelpBusiness(
   const inside = await isInsideCommunity(communityId, lat, lng);
   if (!inside) return "skipped";
 
+  // "Middle Eastern" / shawarma / falafel is not an ethnic group. Skip it
+  // instead of painting the enclave's nationality onto a regional label.
+  if (isBroadRegionalBusiness(business)) return "skipped";
+
   const ethnicities = enrichEthnicitiesForCommunity(
     communityId,
     ethnicitiesFromYelp(business),
-  );
+  ).filter((id) => id !== "middle_eastern");
+  if (ethnicities.length === 0) return "skipped";
   const data = {
     communityId,
     name: business.name,
@@ -878,7 +875,6 @@ export const METRO_SYNCS: Record<string, MetroSyncConfig> = {
       "thai",
       "vietnamese",
       "ethiopian",
-      "middle eastern",
       "senegalese",
       "filipino",
       "colombian",
@@ -965,7 +961,23 @@ export async function syncYelpForCommunity(
     COMMUNITY_SEARCH_TERMS[communityId] ??
     WIKI_COMMUNITY_SEARCH_TERMS[communityId] ??
     "restaurants";
-  const terms = Array.isArray(termOpt) ? termOpt : [termOpt];
+  let terms = (Array.isArray(termOpt) ? termOpt : [termOpt]).filter(
+    (term) => !/^middle eastern$/i.test(term.trim()),
+  );
+  if (terms.length === 0) {
+    terms = (preferredEthnicities(communityId) ?? [])
+      .filter((id) => id !== "middle_eastern")
+      .map((id) => id.replaceAll("_", " "));
+  }
+  if (terms.length === 0) {
+    return {
+      communityId,
+      communityName: centroid.name,
+      fetched: 0,
+      upserted: 0,
+      skipped: 0,
+    };
+  }
 
   const seen = new Set<string>();
   const businesses: YelpBusiness[] = [];
