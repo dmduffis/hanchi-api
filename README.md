@@ -141,7 +141,8 @@ Server defaults to `http://localhost:3000`. Health check: `GET /health`.
 | `PATCH` | `/users/me`               | Update intents / cultures — Bearer token                         |
 | `POST`  | `/stamps`                 | Body: `{ communityId }` — Bearer token                           |
 | `GET`   | `/users/:id/stamps`       | Own stamps only — Bearer token                                   |
-| `POST`  | `/journal`                | Body: `{ note, communityId?, poiId?, photoUrl? }` — Bearer token |
+| `GET`   | `/journal`                | Recent posts from everyone — Bearer token. Optional `?limit=` (max 100) |
+| `POST`  | `/journal`                | Body: `{ note, communityId?, poiId?, mediaIds? }` — Bearer token |
 | `GET`   | `/users/:id/journal`      | Own journal only — Bearer token                                  |
 | `GET`   | `/routes`                 | Optional `?type=curated\|ai_generated\|seasonal`                 |
 | `GET`   | `/routes/:id`             | Route with ordered stops                                         |

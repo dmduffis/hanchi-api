@@ -17,6 +17,14 @@ const journalInclude = {
       ethnicities: true,
     },
   },
+  user: {
+    select: {
+      id: true,
+      displayName: true,
+      cultures: true,
+      avatarUrl: true,
+    },
+  },
 } as const;
 
 type JournalWithPlace = {
@@ -36,6 +44,12 @@ type JournalWithPlace = {
     category: string;
     ethnicities: string[];
   } | null;
+  user: {
+    id: string;
+    displayName: string;
+    cultures: string[];
+    avatarUrl: string | null;
+  };
 };
 
 function mapJournalEntry(entry: JournalWithPlace) {
@@ -56,6 +70,12 @@ function mapJournalEntry(entry: JournalWithPlace) {
     createdAt: entry.createdAt.toISOString(),
     communityName: entry.community?.name ?? null,
     poiName: entry.poi?.name ?? null,
+    author: {
+      id: entry.user.id,
+      displayName: entry.user.displayName,
+      cultures: entry.user.cultures ?? [],
+      avatarUrl: entry.user.avatarUrl ?? null,
+    },
     poi: entry.poi
       ? {
           id: entry.poi.id,
@@ -192,6 +212,33 @@ export async function listUserJournalHandler(
       include: journalInclude,
     });
 
+    res.json(entries.map(mapJournalEntry));
+  } catch (err) {
+    next(err);
+  }
+}
+
+const FEED_DEFAULT = 60;
+const FEED_MAX = 100;
+
+function feedLimit(raw: unknown): number {
+  const n = typeof raw === "string" ? Number(raw) : Number.NaN;
+  if (!Number.isFinite(n)) return FEED_DEFAULT;
+  return Math.min(FEED_MAX, Math.max(1, Math.floor(n)));
+}
+
+/** GET /journal — recent posts from everyone, newest first. */
+export async function listJournalFeedHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const entries = await prisma.journalEntry.findMany({
+      orderBy: { createdAt: "desc" },
+      take: feedLimit(req.query.limit),
+      include: journalInclude,
+    });
     res.json(entries.map(mapJournalEntry));
   } catch (err) {
     next(err);

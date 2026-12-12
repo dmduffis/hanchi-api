@@ -276,6 +276,7 @@ model JournalEntry {
   @@index([userId])
   @@index([communityId])
   @@index([poiId])
+  @@index([createdAt])
 }
 
 model Route {
