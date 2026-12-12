@@ -42,6 +42,7 @@ const CURATED_SOURCE_FILES = [
   "scripts/data/minnesota-communities.ts",
   "scripts/data/pennsylvania-communities.ts",
   "scripts/data/north-carolina-communities.ts",
+  "scripts/data/new-jersey-communities.ts",
   "prisma/seed.ts",
 ];
 

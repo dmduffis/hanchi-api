@@ -22,6 +22,11 @@ const SUPERSEDED_WIKI_IDS = new Set([
   "deutschtown-pittsburgh-pennsylvania",
   "raleigh-north-carolina",
   "upper-darby-township-pennsylvania",
+  // Current Wikipedia list folds these into Little India, Middlesex County,
+  // or no longer lists them (Teterboro).
+  "edison-new-jersey",
+  "plainsboro-township-new-jersey",
+  "teterboro-new-jersey",
 ]);
 
 /**
@@ -35,7 +40,7 @@ export function isBoilerplateWikiDescription(description: string): boolean {
 
 /** Chinatown / Little X / Koreatown — real enclave brands. */
 export function isBrandedEnclaveName(name: string): boolean {
-  return /\b(little\s|chinatown|koreatown|japantown|greektown|banglatown|thai town|filipinotown|india square|mexicantown|tehrangeles|poletown|corktown)\b/i.test(
+  return /\b(little\s|chinatown|koreatown|japantown|greektown|banglatown|thai town|filipinotown|india square|bangladesh boulevard|mexicantown|tehrangeles|poletown|corktown)\b/i.test(
     name,
   );
 }

@@ -1,8 +1,5 @@
 import { prisma } from "./prisma";
-import {
-  ethnicitiesFromYelp,
-  isBroadRegionalBusiness,
-} from "./ethnicities";
+import { ethnicitiesFromYelp } from "./ethnicities";
 import { DEFAULT_COMMUNITY_SYNC_RADIUS_M } from "./communityBounds";
 import {
   WIKI_COMMUNITY_ETHNICITIES,
@@ -20,6 +17,8 @@ export type YelpSyncResult = {
   communityName: string;
   fetched: number;
   upserted: number;
+  /** Ethnic restaurants stored with no enclave. */
+  unassigned: number;
   skipped: number;
 };
 
@@ -323,6 +322,35 @@ const COMMUNITY_SEARCH_TERMS: Record<string, string | string[]> = {
   "african-american-arts-sf": ["soul food", "southern", "creole"],
   "pacific-islander-sf": ["samoan", "hawaiian", "pacific islander"],
   "american-indian-sf": "restaurants",
+  "bangladesh-boulevard-paterson-new-jersey": [
+    "bangladeshi",
+    "bengali",
+    "bangladeshi restaurant",
+  ],
+  "india-square-jersey-city": ["indian", "indian restaurant", "south asian"],
+  "little-india-middlesex-county": [
+    "indian",
+    "indian restaurant",
+    "south asian",
+  ],
+  "koreatown-palisades-park": ["korean", "korean bbq", "korean restaurant"],
+  "fort-lee-new-jersey": [
+    "korean",
+    "korean bbq",
+    "japanese",
+    "ramen",
+  ],
+  "little-portugal-newark-new-jersey": [
+    "portuguese",
+    "portuguese restaurant",
+    "bacalhau",
+  ],
+  "little-palestine-south-paterson": [
+    "palestinian",
+    "turkish",
+    "lebanese",
+  ],
+  "lakewood-new-jersey": ["jewish", "kosher", "deli"],
 };
 
 /** Ethnicity ids that "belong" to an enclave — used to reclaim misplaced Yelp POIs. */
@@ -517,6 +545,14 @@ const COMMUNITY_ETHNICITIES: Record<string, string[]> = {
   "sunset-chinese-sf": ["chinese"],
   // US cultural districts — no foreign-country ethnicity reclaim.
   "pacific-islander-sf": ["hawaiian"],
+  "bangladesh-boulevard-paterson-new-jersey": ["bangladeshi"],
+  "india-square-jersey-city": ["indian"],
+  "little-india-middlesex-county": ["indian"],
+  "koreatown-palisades-park": ["korean"],
+  "fort-lee-new-jersey": ["korean", "japanese"],
+  "little-portugal-newark-new-jersey": ["portuguese"],
+  "little-palestine-south-paterson": ["palestinian", "turkish"],
+  "lakewood-new-jersey": ["jewish"],
 };
 
 async function getCommunityCentroid(
@@ -631,6 +667,9 @@ const SKIP_GENERIC_ETHNICITY_ENRICH = new Set([
   // "Middle Eastern" or "Mediterranean" label is not Palestinian.
   "little-palestine",
   "bay-ridge-brooklyn-new-york-city",
+  // South Paterson is Palestinian and Turkish. A generic Mediterranean
+  // label is not automatically Palestinian.
+  "little-palestine-south-paterson",
 ]);
 
 /**
@@ -736,17 +775,22 @@ async function upsertYelpBusiness(
   if (lat == null || lng == null) return "skipped";
 
   const inside = await isInsideCommunity(communityId, lat, lng);
+  // Outside the enclave: caller may still store it as a standalone restaurant.
   if (!inside) return "skipped";
 
-  // "Middle Eastern" / shawarma / falafel is not an ethnic group. Skip it
-  // instead of painting the enclave's nationality onto a regional label.
-  if (isBroadRegionalBusiness(business)) return "skipped";
-
-  const ethnicities = enrichEthnicitiesForCommunity(
+  let ethnicities = enrichEthnicitiesForCommunity(
     communityId,
     ethnicitiesFromYelp(business),
   ).filter((id) => id !== "middle_eastern");
-  if (ethnicities.length === 0) return "skipped";
+  if (ethnicities.length === 0) {
+    // Inside the corridor, but Yelp only said "Middle Eastern" / halal.
+    // Keep it on the enclave under that enclave's culture.
+    const primary = preferredEthnicities(communityId)?.find(
+      (id) => id !== "middle_eastern",
+    );
+    if (!primary) return "skipped";
+    ethnicities = [primary];
+  }
   const data = {
     communityId,
     name: business.name,
@@ -944,8 +988,9 @@ export async function syncYelpForMetro(
 }
 
 /**
- * Pull Yelp restaurants/food near a community centroid and upsert POIs
- * that fall inside the community boundary.
+ * Pull Yelp restaurants near a community centroid.
+ * Hits inside the boundary join the enclave. Ethnic hits outside it are
+ * stored with no enclave so they can still be shown.
  */
 export async function syncYelpForCommunity(
   communityId: string,
@@ -975,6 +1020,7 @@ export async function syncYelpForCommunity(
       communityName: centroid.name,
       fetched: 0,
       upserted: 0,
+      unassigned: 0,
       skipped: 0,
     };
   }
@@ -1000,11 +1046,19 @@ export async function syncYelpForCommunity(
   }
 
   let upserted = 0;
+  let unassigned = 0;
   let skipped = 0;
 
   for (const business of businesses) {
     const result = await upsertYelpBusiness(communityId, business);
-    if (result === "upserted") upserted += 1;
+    if (result === "upserted") {
+      upserted += 1;
+      continue;
+    }
+    // Ethnic restaurant that doesn't sit in this enclave still belongs in
+    // the database. Standalone upsert skips anything already on an enclave.
+    const parked = await upsertStandaloneYelpBusiness(business);
+    if (parked === "upserted") unassigned += 1;
     else skipped += 1;
   }
 
@@ -1016,6 +1070,7 @@ export async function syncYelpForCommunity(
     communityName: centroid.name,
     fetched: businesses.length,
     upserted,
+    unassigned,
     skipped,
   };
 }
