@@ -4,6 +4,7 @@ import {
   listPoisNear,
   mapPoi,
 } from "../lib/geo";
+import { discoverMapPlaces } from "../lib/mapDiscover";
 import {
   placeRecommendSummary,
   recommendPlace,
@@ -63,11 +64,30 @@ export async function listPoisHandler(
       limit,
     });
 
+    const pois = rows.map(mapPoi);
+    // Map panning asks for ethnic restaurants in view, including ones that
+    // are not stored and do not sit inside an enclave.
+    const discover =
+      !communityId &&
+      (req.query.discover === "1" || req.query.discover === "true");
+    if (discover) {
+      const extra = await discoverMapPlaces({
+        lat,
+        lng,
+        radiusMeters,
+        existing: pois,
+      }).catch((err: unknown) => {
+        console.warn("map discover skipped", err);
+        return [];
+      });
+      pois.push(...extra);
+    }
+
     res.json({
       near: { lat, lng },
       radiusMeters,
-      count: rows.length,
-      pois: rows.map(mapPoi),
+      count: pois.length,
+      pois,
     });
   } catch (err) {
     next(err);
