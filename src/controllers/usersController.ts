@@ -191,6 +191,59 @@ export async function updateMeHandler(
   }
 }
 
+/** GET /users/search?q= — people to invite as collection contributors. */
+export async function searchUsersHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const viewerId = (req as AuthenticatedRequest).userId;
+    const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 40) : "";
+    const select = {
+      id: true,
+      displayName: true,
+      avatarUrl: true,
+    } as const;
+
+    if (!q) {
+      const follows = await prisma.userFollow.findMany({
+        where: { followerId: viewerId },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+        include: { following: { select } },
+      });
+      res.json(
+        follows.map((row) => ({
+          id: row.following.id,
+          displayName: row.following.displayName,
+          avatarUrl: row.following.avatarUrl ?? null,
+        })),
+      );
+      return;
+    }
+
+    const people = await prisma.user.findMany({
+      where: {
+        id: { not: viewerId },
+        displayName: { contains: q, mode: "insensitive" },
+      },
+      orderBy: { displayName: "asc" },
+      take: 20,
+      select,
+    });
+    res.json(
+      people.map((person) => ({
+        id: person.id,
+        displayName: person.displayName,
+        avatarUrl: person.avatarUrl ?? null,
+      })),
+    );
+  } catch (err) {
+    next(err);
+  }
+}
+
 /** GET /users/:id — public profile for the follow button. */
 export async function getUserHandler(
   req: Request,

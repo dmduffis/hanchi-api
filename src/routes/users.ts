@@ -6,6 +6,7 @@ import {
   followUserHandler,
   getMeHandler,
   getUserHandler,
+  searchUsersHandler,
   listMyRecommendsHandler,
   unfollowUserHandler,
   updateMeHandler,
@@ -17,6 +18,7 @@ export const usersRouter = Router();
 usersRouter.get("/me", requireAuth, getMeHandler);
 usersRouter.get("/me/recommends", requireAuth, listMyRecommendsHandler);
 usersRouter.patch("/me", requireAuth, updateMeHandler);
+usersRouter.get("/search", requireAuth, searchUsersHandler);
 usersRouter.get("/:id/stamps", requireAuth, listUserStampsHandler);
 usersRouter.get("/:id/journal", requireAuth, listUserJournalHandler);
 usersRouter.get("/:id/favorites", requireAuth, listUserFavoritesHandler);

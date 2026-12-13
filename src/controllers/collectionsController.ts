@@ -33,6 +33,55 @@ export async function ensureDefaultCollection(
   });
 }
 
+const MAX_CONTRIBUTORS = 20;
+
+const personSelect = {
+  id: true,
+  displayName: true,
+  avatarUrl: true,
+} as const;
+
+function personPayload(user: {
+  id: string;
+  displayName: string;
+  avatarUrl: string | null;
+}) {
+  return {
+    id: user.id,
+    displayName: user.displayName,
+    avatarUrl: user.avatarUrl ?? null,
+  };
+}
+
+async function isContributor(
+  collectionId: string,
+  userId: string | undefined,
+): Promise<boolean> {
+  if (!userId) return false;
+  const row = await prisma.collectionContributor.findUnique({
+    where: { collectionId_userId: { collectionId, userId } },
+    select: { id: true },
+  });
+  return Boolean(row);
+}
+
+async function canEditCollection(
+  collection: Collection,
+  userId: string,
+): Promise<boolean> {
+  if (collection.userId === userId) return true;
+  return isContributor(collection.id, userId);
+}
+
+async function listContributors(collectionId: string) {
+  const rows = await prisma.collectionContributor.findMany({
+    where: { collectionId },
+    orderBy: { createdAt: "asc" },
+    include: { user: { select: personSelect } },
+  });
+  return rows.map((row) => personPayload(row.user));
+}
+
 async function collectionSummary(collection: Collection & { _count?: { items: number }; items?: { type: FavoriteType; targetId: string }[] }) {
   const itemCount =
     collection._count?.items ??
@@ -65,15 +114,32 @@ async function collectionSummary(collection: Collection & { _count?: { items: nu
   };
 }
 
-function canViewCollection(
+async function canViewCollection(
   collection: Collection,
   viewerId: string | undefined,
   viaSlug: boolean,
-): boolean {
+): Promise<boolean> {
   if (viewerId && collection.userId === viewerId) return true;
+  if (await isContributor(collection.id, viewerId)) return true;
   if (collection.visibility === "public") return true;
   if (viaSlug) return true; // private still open via share link
   return false;
+}
+
+async function collectionAccess(
+  collection: Collection,
+  viewerId: string | undefined,
+) {
+  const isOwner = Boolean(viewerId && collection.userId === viewerId);
+  const contributor = isOwner
+    ? false
+    : await isContributor(collection.id, viewerId);
+  return {
+    isOwner,
+    isContributor: contributor,
+    canEdit: isOwner || contributor,
+    contributors: await listContributors(collection.id),
+  };
 }
 
 /** GET /collections — mine */
@@ -90,8 +156,35 @@ export async function listMyCollectionsHandler(
       orderBy: [{ isDefault: "desc" }, { updatedAt: "desc" }],
       include: { _count: { select: { items: true } } },
     });
-    const list = await Promise.all(rows.map((c) => collectionSummary(c)));
-    res.json(list);
+    const owned = await Promise.all(
+      rows.map(async (c) => ({
+        ...(await collectionSummary(c)),
+        role: "owner" as const,
+      })),
+    );
+    const shared = await prisma.collectionContributor.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+      include: {
+        collection: {
+          include: {
+            user: { select: { id: true, displayName: true } },
+            _count: { select: { items: true } },
+          },
+        },
+      },
+    });
+    const contributed = await Promise.all(
+      shared.map(async (row) => ({
+        ...(await collectionSummary(row.collection)),
+        role: "contributor" as const,
+        owner: {
+          id: row.collection.user.id,
+          displayName: row.collection.user.displayName,
+        },
+      })),
+    );
+    res.json([...owned, ...contributed]);
   } catch (err) {
     next(err);
   }
@@ -155,7 +248,10 @@ export async function membershipHandler(
       where: {
         type,
         targetId,
-        collection: { userId },
+        OR: [
+          { collection: { userId } },
+          { collection: { contributors: { some: { userId } } } },
+        ],
       },
       select: { collectionId: true },
     });
@@ -196,6 +292,10 @@ export async function smartSaveHandler(
       where: { userId },
       select: { id: true },
     });
+    const contributed = await prisma.collectionContributor.findMany({
+      where: { userId },
+      select: { collectionId: true },
+    });
     const collectionIdsBody = Array.isArray(req.body?.collectionIds)
       ? (req.body.collectionIds as unknown[])
           .filter((id): id is string => typeof id === "string")
@@ -205,11 +305,14 @@ export async function smartSaveHandler(
 
     // Explicit multi-list set from save sheet
     if (collectionIdsBody) {
-      const allowed = new Set(mine.map((c) => c.id));
+      const allowed = new Set([
+        ...mine.map((c) => c.id),
+        ...contributed.map((c) => c.collectionId),
+      ]);
       const wanted = collectionIdsBody.filter((id) => allowed.has(id));
 
       await prisma.$transaction(async (tx) => {
-        // Remove from all of mine first
+        // Remove from collections this person owns or contributes to.
         await tx.collectionItem.deleteMany({
           where: {
             type,
@@ -365,7 +468,7 @@ export async function getBySlugHandler(
 
     const viewerId = (req as AuthenticatedRequest).userId;
     // by-slug always viaSlug
-    if (!canViewCollection(collection, viewerId, true)) {
+    if (!(await canViewCollection(collection, viewerId, true))) {
       res.status(404).json({ error: "Collection not found" });
       return;
     }
@@ -393,6 +496,7 @@ export async function getBySlugHandler(
       following = Boolean(fol);
     }
 
+    const access = await collectionAccess(collection, viewerId);
     res.json({
       id: collection.id,
       name: collection.name,
@@ -406,7 +510,10 @@ export async function getBySlugHandler(
         id: collection.user.id,
         displayName: collection.user.displayName,
       },
-      isOwner: viewerId === collection.userId,
+      isOwner: access.isOwner,
+      isContributor: access.isContributor,
+      canEdit: access.canEdit,
+      contributors: access.contributors,
       following,
       items,
       createdAt: collection.createdAt.toISOString(),
@@ -439,7 +546,7 @@ export async function getCollectionHandler(
       return;
     }
     const isOwner = collection.userId === viewerId;
-    if (!canViewCollection(collection, viewerId, false) && !isOwner) {
+    if (!(await canViewCollection(collection, viewerId, false)) && !isOwner) {
       res.status(404).json({ error: "Collection not found" });
       return;
     }
@@ -467,6 +574,7 @@ export async function getCollectionHandler(
       following = Boolean(fol);
     }
 
+    const access = await collectionAccess(collection, viewerId);
     res.json({
       id: collection.id,
       name: collection.name,
@@ -480,7 +588,10 @@ export async function getCollectionHandler(
         id: collection.user.id,
         displayName: collection.user.displayName,
       },
-      isOwner,
+      isOwner: access.isOwner,
+      isContributor: access.isContributor,
+      canEdit: access.canEdit,
+      contributors: access.contributors,
       following,
       items,
       createdAt: collection.createdAt.toISOString(),
@@ -579,7 +690,7 @@ export async function addItemHandler(
     }
 
     const collection = await prisma.collection.findUnique({ where: { id } });
-    if (!collection || collection.userId !== userId) {
+    if (!collection || !(await canEditCollection(collection, userId))) {
       res.status(404).json({ error: "Collection not found" });
       return;
     }
@@ -638,7 +749,7 @@ export async function removeItemHandler(
     }
 
     const collection = await prisma.collection.findUnique({ where: { id } });
-    if (!collection || collection.userId !== userId) {
+    if (!collection || !(await canEditCollection(collection, userId))) {
       res.status(404).json({ error: "Collection not found" });
       return;
     }
@@ -652,7 +763,10 @@ export async function removeItemHandler(
       where: {
         type,
         targetId,
-        collection: { userId },
+        OR: [
+          { collection: { userId } },
+          { collection: { contributors: { some: { userId } } } },
+        ],
       },
     });
     if (remaining === 0) {
@@ -660,6 +774,115 @@ export async function removeItemHandler(
     }
 
     res.json({ removed: true, type, targetId });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** POST /collections/:id/contributors */
+export async function addContributorHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const userId = (req as AuthenticatedRequest).userId;
+    const id = req.params.id;
+    const contributorId =
+      typeof req.body?.userId === "string" ? req.body.userId.trim() : "";
+    if (!contributorId) {
+      res.status(400).json({ error: "userId is required" });
+      return;
+    }
+
+    const collection = await prisma.collection.findUnique({ where: { id } });
+    if (!collection || collection.userId !== userId) {
+      res.status(404).json({ error: "Collection not found" });
+      return;
+    }
+    if (collection.isDefault) {
+      res.status(400).json({ error: "The default Saved list stays personal" });
+      return;
+    }
+    if (contributorId === userId) {
+      res.status(400).json({ error: "You already own this collection" });
+      return;
+    }
+
+    const person = await prisma.user.findUnique({
+      where: { id: contributorId },
+      select: personSelect,
+    });
+    if (!person) {
+      res.status(404).json({ error: "Person not found" });
+      return;
+    }
+
+    const existing = await prisma.collectionContributor.findUnique({
+      where: {
+        collectionId_userId: { collectionId: id, userId: contributorId },
+      },
+      select: { id: true },
+    });
+    if (!existing) {
+      const count = await prisma.collectionContributor.count({
+        where: { collectionId: id },
+      });
+      if (count >= MAX_CONTRIBUTORS) {
+        res.status(400).json({ error: "This collection already has 20 contributors" });
+        return;
+      }
+      await prisma.collectionContributor.create({
+        data: { collectionId: id, userId: contributorId },
+      });
+    }
+
+    res.status(201).json({
+      contributors: await listContributors(id),
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** DELETE /collections/:id/contributors/:userId */
+export async function removeContributorHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const viewerId = (req as AuthenticatedRequest).userId;
+    const id = req.params.id;
+    const contributorId = String(req.params.userId ?? "").trim();
+    if (!contributorId) {
+      res.status(400).json({ error: "userId is required" });
+      return;
+    }
+
+    const collection = await prisma.collection.findUnique({ where: { id } });
+    if (!collection) {
+      res.status(404).json({ error: "Collection not found" });
+      return;
+    }
+    const isOwner = collection.userId === viewerId;
+    const leavingSelf = contributorId === viewerId;
+    if (!isOwner && !leavingSelf) {
+      res.status(404).json({ error: "Collection not found" });
+      return;
+    }
+    if (!isOwner) {
+      const allowed = await isContributor(id, viewerId);
+      if (!allowed) {
+        res.status(404).json({ error: "Collection not found" });
+        return;
+      }
+    }
+
+    await prisma.collectionContributor.deleteMany({
+      where: { collectionId: id, userId: contributorId },
+    });
+    res.json({ contributors: await listContributors(id) });
   } catch (err) {
     next(err);
   }
