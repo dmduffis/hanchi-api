@@ -1,3 +1,4 @@
+import { ethnicitiesForDishQuery } from "./dishCuisines";
 import { embedQuery, vectorLiteral } from "./embeddings";
 import { foodTagIdsMatchingQuery } from "./foodTags";
 import { parseGeoJson } from "./geo";
@@ -101,6 +102,7 @@ type SqlArgs = {
   ethnicities: string[];
   tags: string[];
   queryTags: string[];
+  queryCuisines: string[];
   like: string;
   embedding: string | null;
 };
@@ -117,6 +119,7 @@ function argsOf(input: CatalogSearchInput, embedding: string | null): SqlArgs {
     ethnicities: input.ethnicities,
     tags: input.tags,
     queryTags: foodTagIdsMatchingQuery(input.q),
+    queryCuisines: ethnicitiesForDishQuery(input.q),
     like: likePattern(input.q),
     embedding,
   };
@@ -144,6 +147,7 @@ function params(a: SqlArgs): unknown[] {
     pgTextArray(a.queryTags),
     a.like,
     a.embedding,
+    pgTextArray(a.queryCuisines),
   ];
 }
 
@@ -232,6 +236,38 @@ function poiFusion(withVector: boolean): string {
           ORDER BY ts_rank_cd(p.fts, plainto_tsquery('english', $2)) DESC NULLS LAST, p.name
           LIMIT 40
         ) text_ranked
+        UNION ALL
+        SELECT id, 3.0 / (50 + rank_ix) AS score
+        FROM (
+          SELECT p.id,
+            row_number() OVER (
+              ORDER BY
+                CASE
+                  WHEN p.name ILIKE $11 ESCAPE '\\'
+                    OR coalesce(p."searchText", '') ILIKE $11 ESCAPE '\\'
+                  THEN 0 ELSE 1
+                END,
+                p.rating DESC NULLS LAST,
+                p.name
+            ) AS rank_ix
+          FROM "Poi" p
+          WHERE cardinality($13::text[]) > 0
+            AND (
+              p.ethnicities && $13::text[]
+              OR p.name ILIKE $11 ESCAPE '\\'
+              OR coalesce(p."searchText", '') ILIKE $11 ESCAPE '\\'
+            )
+            AND ${POI_IN_AREA}
+          ORDER BY
+            CASE
+              WHEN p.name ILIKE $11 ESCAPE '\\'
+                OR coalesce(p."searchText", '') ILIKE $11 ESCAPE '\\'
+              THEN 0 ELSE 1
+            END,
+            p.rating DESC NULLS LAST,
+            p.name
+          LIMIT 40
+        ) cuisine_ranked
         ${semantic}
       ) parts
       GROUP BY id
@@ -256,6 +292,7 @@ function poiFusion(withVector: boolean): string {
     FROM fused
     JOIN "Poi" p ON p.id = fused.id
     WHERE ($12::text IS NULL OR $12::text IS NOT NULL)
+      AND cardinality($13::text[]) >= 0
     ORDER BY fused.score DESC, distance_meters ASC NULLS LAST, p.name ASC
     LIMIT ${IN_AREA_LIMIT}
   `;
@@ -294,6 +331,7 @@ function poiElsewhere(): string {
       AND cardinality($10::text[]) >= 0
       AND $11::text IS NOT NULL
       AND ($12::text IS NULL OR $12::text IS NOT NULL)
+      AND cardinality($13::text[]) >= 0
     ORDER BY score DESC, distance_meters ASC NULLS LAST
     LIMIT ${ELSEWHERE_LIMIT}
   `;
@@ -395,6 +433,32 @@ function communityFusion(withVector: boolean): string {
           ORDER BY ts_rank_cd(c.fts, plainto_tsquery('english', $2)) DESC NULLS LAST, c.name
           LIMIT 40
         ) text_ranked
+        UNION ALL
+        SELECT id, 3.0 / (50 + rank_ix) AS score
+        FROM (
+          SELECT c.id,
+            row_number() OVER (
+              ORDER BY (
+                SELECT count(*) FROM "Poi" ep
+                WHERE ep."communityId" = c.id
+                  AND ep.ethnicities && $13::text[]
+              ) DESC, c.name
+            ) AS rank_ix
+          FROM "Community" c
+          WHERE cardinality($13::text[]) > 0
+            AND ${COMMUNITY_IN_AREA}
+            AND EXISTS (
+              SELECT 1 FROM "Poi" ep
+              WHERE ep."communityId" = c.id
+                AND ep.ethnicities && $13::text[]
+            )
+          ORDER BY (
+            SELECT count(*) FROM "Poi" ep
+            WHERE ep."communityId" = c.id
+              AND ep.ethnicities && $13::text[]
+          ) DESC, c.name
+          LIMIT 40
+        ) cuisine_ranked
         ${semantic}
       ) parts
       GROUP BY id
@@ -422,6 +486,7 @@ function communityFusion(withVector: boolean): string {
     JOIN "Community" c ON c.id = fused.id
     WHERE cardinality($10::text[]) >= 0
       AND ($12::text IS NULL OR $12::text IS NOT NULL)
+      AND cardinality($13::text[]) >= 0
     ORDER BY fused.score DESC, distance_meters ASC NULLS LAST, c.name ASC
     LIMIT ${IN_AREA_LIMIT}
   `;
@@ -463,6 +528,7 @@ function communityElsewhere(): string {
       AND cardinality($10::text[]) >= 0
       AND $11::text IS NOT NULL
       AND ($12::text IS NULL OR $12::text IS NOT NULL)
+      AND cardinality($13::text[]) >= 0
     ORDER BY score DESC, distance_meters ASC NULLS LAST
     LIMIT ${ELSEWHERE_LIMIT}
   `;
@@ -525,6 +591,25 @@ function dishFusion(withVector: boolean): string {
           ORDER BY ts_rank_cd(d.fts, plainto_tsquery('english', $2)) DESC NULLS LAST, d.name
           LIMIT 40
         ) text_ranked
+        UNION ALL
+        SELECT id, 2.4 / (50 + rank_ix) AS score
+        FROM (
+          SELECT d.id,
+            row_number() OVER (
+              ORDER BY similarity(lower(d.name), lower($1)) DESC, d.name
+            ) AS rank_ix
+          FROM "Dish" d
+          JOIN "Poi" p ON p.id = d."poiId"
+          WHERE cardinality($13::text[]) > 0
+            AND (
+              p.ethnicities && $13::text[]
+              OR d.name ILIKE $11 ESCAPE '\\'
+              OR coalesce(d."searchText", '') ILIKE $11 ESCAPE '\\'
+            )
+            AND ${POI_IN_AREA}
+          ORDER BY similarity(lower(d.name), lower($1)) DESC, d.name
+          LIMIT 40
+        ) cuisine_ranked
         ${semantic}
       ) parts
       GROUP BY id
@@ -545,6 +630,7 @@ function dishFusion(withVector: boolean): string {
     JOIN "Dish" d ON d.id = fused.id
     JOIN "Poi" p ON p.id = d."poiId"
     WHERE ($12::text IS NULL OR $12::text IS NOT NULL)
+      AND cardinality($13::text[]) >= 0
     ORDER BY fused.score DESC, distance_meters ASC NULLS LAST, d.name ASC
     LIMIT ${IN_AREA_LIMIT}
   `;
