@@ -142,8 +142,13 @@ Server defaults to `http://localhost:3000`. Health check: `GET /health`.
 | `GET`   | `/users/:id`              | Public profile: name, cultures, both counts, `following`         |
 | `POST`  | `/users/:id/follow`       | Follow a person — Bearer token                                   |
 | `DELETE`| `/users/:id/follow`       | Unfollow a person — Bearer token                                 |
+| `GET`   | `/users/me/following`     | Ids of people this account follows — Bearer token                |
+| `GET`   | `/stamps`                 | Recent stamps from everyone — Bearer token. Optional `?limit=` (max 100) |
 | `POST`  | `/stamps`                 | Body: `{ communityId }` — Bearer token                           |
-| `GET`   | `/users/:id/stamps`       | Own stamps only — Bearer token                                   |
+| `GET`   | `/users/:id/stamps`       | That person's stamps — Bearer token                              |
+| `GET`   | `/recommendations/feed`   | Recent recommendations from everyone — Bearer token. Optional `?limit=` |
+| `GET`   | `/users/me/recommends`    | Places this person recommended — Bearer token                    |
+| `GET`   | `/users/:id/recommends`   | Places that person recommended — Bearer token                    |
 | `GET`   | `/journal`                | Recent posts from everyone — Bearer token. Optional `?limit=` (max 100) |
 | `POST`  | `/journal`                | Body: `{ note, communityId?, poiId?, mediaIds? }` — Bearer token |
 | `GET`   | `/users/:id/journal`      | Own journal only — Bearer token                                  |

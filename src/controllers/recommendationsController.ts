@@ -5,6 +5,7 @@ import {
   ethnicitiesFromYelp,
   knownEthnicities,
 } from "../lib/ethnicities";
+import { listRecentRecommendations } from "../lib/placeRecommends";
 import { getPoiWithGeometry, listPoisNear, mapPoi } from "../lib/geo";
 import { prisma } from "../lib/prisma";
 import { formatYelpAddress, searchYelpBusinesses } from "../lib/yelp";
@@ -125,6 +126,29 @@ function hitFromMappedPoi(
     poiId: row.id,
     yelpId: row.yelpId,
   };
+}
+
+const FEED_DEFAULT = 60;
+const FEED_MAX = 100;
+
+function feedLimit(raw: unknown): number {
+  const n = typeof raw === "string" ? Number(raw) : Number.NaN;
+  if (!Number.isFinite(n)) return FEED_DEFAULT;
+  return Math.min(FEED_MAX, Math.max(1, Math.floor(n)));
+}
+
+/** GET /recommendations/feed — recent recommendations from everyone. */
+export async function listRecommendFeedHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const places = await listRecentRecommendations(feedLimit(req.query.limit));
+    res.json(places);
+  } catch (err) {
+    next(err);
+  }
 }
 
 export async function lookupPlacesHandler(

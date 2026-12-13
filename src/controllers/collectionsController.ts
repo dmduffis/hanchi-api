@@ -109,6 +109,7 @@ async function collectionSummary(collection: Collection & { _count?: { items: nu
     shareSlug: collection.shareSlug,
     itemCount,
     coverImages: covers.filter(Boolean).slice(0, 3) as string[],
+    contributors: await listContributors(collection.id),
     createdAt: collection.createdAt.toISOString(),
     updatedAt: collection.updatedAt.toISOString(),
   };
@@ -168,7 +169,7 @@ export async function listMyCollectionsHandler(
       include: {
         collection: {
           include: {
-            user: { select: { id: true, displayName: true } },
+            user: { select: { id: true, displayName: true, avatarUrl: true } },
             _count: { select: { items: true } },
           },
         },
@@ -181,6 +182,7 @@ export async function listMyCollectionsHandler(
         owner: {
           id: row.collection.user.id,
           displayName: row.collection.user.displayName,
+          avatarUrl: row.collection.user.avatarUrl ?? null,
         },
       })),
     );
@@ -415,7 +417,7 @@ export async function listFollowingHandler(
       include: {
         collection: {
           include: {
-            user: { select: { id: true, displayName: true } },
+            user: { select: { id: true, displayName: true, avatarUrl: true } },
             _count: { select: { items: true } },
           },
         },
@@ -430,6 +432,7 @@ export async function listFollowingHandler(
           owner: {
             id: f.collection.user.id,
             displayName: f.collection.user.displayName,
+            avatarUrl: f.collection.user.avatarUrl ?? null,
           },
           followedAt: f.createdAt.toISOString(),
         };
@@ -456,7 +459,7 @@ export async function getBySlugHandler(
     const collection = await prisma.collection.findUnique({
       where: { shareSlug: slug },
       include: {
-        user: { select: { id: true, displayName: true } },
+        user: { select: { id: true, displayName: true, avatarUrl: true } },
         items: { orderBy: { createdAt: "desc" } },
         _count: { select: { items: true, followers: true } },
       },
@@ -509,6 +512,7 @@ export async function getBySlugHandler(
       owner: {
         id: collection.user.id,
         displayName: collection.user.displayName,
+        avatarUrl: collection.user.avatarUrl ?? null,
       },
       isOwner: access.isOwner,
       isContributor: access.isContributor,
@@ -536,7 +540,7 @@ export async function getCollectionHandler(
     const collection = await prisma.collection.findUnique({
       where: { id },
       include: {
-        user: { select: { id: true, displayName: true } },
+        user: { select: { id: true, displayName: true, avatarUrl: true } },
         items: { orderBy: { createdAt: "desc" } },
         _count: { select: { items: true, followers: true } },
       },
@@ -587,6 +591,7 @@ export async function getCollectionHandler(
       owner: {
         id: collection.user.id,
         displayName: collection.user.displayName,
+        avatarUrl: collection.user.avatarUrl ?? null,
       },
       isOwner: access.isOwner,
       isContributor: access.isContributor,
