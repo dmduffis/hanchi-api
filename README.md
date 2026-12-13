@@ -154,7 +154,7 @@ Server defaults to `http://localhost:3000`. Health check: `GET /health`.
 | `GET`   | `/users/:id/journal`      | Own journal only — Bearer token                                  |
 | `GET`   | `/routes`                 | Optional `?type=curated\|ai_generated\|seasonal`                 |
 | `GET`   | `/routes/:id`             | Route with ordered stops                                         |
-| `GET`   | `/search?q=`              | Search communities, POIs, dishes by name                         |
+| `GET`   | `/search?q=`              | Hybrid search for communities, restaurants, and dishes. Optional `lat`, `lng`, `radius`, `scope=near\|state\|us`, `state`, `ethnicity`, `tag` |
 | `POST`  | `/admin/sync/yelp`        | Sync all communities from Yelp — requires `x-sync-secret`        |
 | `POST`  | `/admin/sync/yelp/:id`    | Sync one community — requires `x-sync-secret`                    |
 

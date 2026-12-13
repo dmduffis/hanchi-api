@@ -144,7 +144,8 @@ export async function listRecommendFeedHandler(
   next: NextFunction,
 ): Promise<void> {
   try {
-    const places = await listRecentRecommendations(feedLimit(req.query.limit));
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    const places = await listRecentRecommendations(feedLimit(req.query.limit), q);
     res.json(places);
   } catch (err) {
     next(err);
@@ -445,6 +446,82 @@ export async function createRecommendationHandler(
       select: { id: true },
     });
     res.status(201).json({ id: created.id });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** GET /recommendations/:id — place details for a restaurant recommendation. */
+export async function getRecommendationPlaceHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { id } = req.params;
+    if (!id || Array.isArray(id)) {
+      res.status(400).json({ error: "Recommendation id is required." });
+      return;
+    }
+
+    const submission = await prisma.recommendation.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        kind: true,
+        name: true,
+        address: true,
+        latitude: true,
+        longitude: true,
+        ethnicities: true,
+        poiId: true,
+        yelpId: true,
+      },
+    });
+    if (submission?.kind === "restaurant") {
+      res.json({
+        id: submission.id,
+        name: submission.name,
+        poiId: submission.poiId,
+        address: submission.address,
+        latitude: submission.latitude,
+        longitude: submission.longitude,
+        ethnicities: submission.ethnicities ?? [],
+        yelpId: submission.yelpId,
+      });
+      return;
+    }
+
+    const endorsement = await prisma.placeRecommend.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        poi: {
+          select: {
+            id: true,
+            name: true,
+            address: true,
+            ethnicities: true,
+            yelpId: true,
+          },
+        },
+      },
+    });
+    if (endorsement) {
+      res.json({
+        id: endorsement.id,
+        name: endorsement.poi.name,
+        poiId: endorsement.poi.id,
+        address: endorsement.poi.address,
+        latitude: null,
+        longitude: null,
+        ethnicities: endorsement.poi.ethnicities ?? [],
+        yelpId: endorsement.poi.yelpId,
+      });
+      return;
+    }
+
+    res.status(404).json({ error: "That restaurant is no longer available." });
   } catch (err) {
     next(err);
   }

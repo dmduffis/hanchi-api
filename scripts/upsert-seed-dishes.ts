@@ -5,6 +5,10 @@
  */
 import "dotenv/config";
 import { prisma } from "../src/lib/prisma";
+import {
+  flushSearchEmbeddings,
+  indexPoiLexical,
+} from "../src/lib/searchIndex";
 
 async function setPoiLocation(
   poiId: string,
@@ -244,9 +248,11 @@ async function main() {
         },
       });
     }
+    await indexPoiLexical(poi.id);
     console.log(`  ✓ ${poi.id} (${poi.dishes.length} dishes)`);
   }
 
+  await flushSearchEmbeddings();
   console.log("Done.");
 }
 

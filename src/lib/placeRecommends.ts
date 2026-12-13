@@ -2,6 +2,7 @@ import {
   outsideCultureCodes,
   sharesRestaurantCulture,
 } from "./ethnicityCountries";
+import { foodTagIdsMatchingQuery } from "./foodTags";
 import { prisma } from "./prisma";
 
 const DAILY_LIMIT = 20;
@@ -55,6 +56,10 @@ export type MyPlaceRecommendation = {
   communityId: string | null;
   communityName: string | null;
   ethnicities: string[];
+  address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  yelpId?: string | null;
 };
 
 export type FeedAuthor = {
@@ -67,6 +72,7 @@ export type FeedAuthor = {
 export type FeedPlaceRecommendation = MyPlaceRecommendation & {
   userId: string;
   author: FeedAuthor;
+  searchScore?: number;
 };
 
 const feedAuthorSelect = {
@@ -90,13 +96,62 @@ function mapFeedAuthor(user: {
   };
 }
 
-/** Recent recommendations from everyone, newest first. */
+function recommendScore(
+  q: string,
+  parts: Array<string | null | undefined>,
+  tags: string[],
+): number {
+  const needle = q.trim().toLowerCase();
+  if (!needle) return 0;
+  let score = 0;
+  for (const part of parts) {
+    const text = part?.toLowerCase() ?? "";
+    if (!text) continue;
+    if (text === needle) score += 3;
+    else if (text.includes(needle)) score += 1.2;
+  }
+  if (tags.some((tag) => tag.replaceAll("_", " ").includes(needle) || needle.includes(tag.replaceAll("_", " ")))) {
+    score += 1.5;
+  }
+  return score;
+}
+
+/** Recent recommendations from everyone, newest first. `q` searches the full table. */
 export async function listRecentRecommendations(
   limit = 60,
+  q = "",
 ): Promise<FeedPlaceRecommendation[]> {
   const take = Math.min(100, Math.max(1, Math.floor(limit)));
+  const needle = q.trim();
+  const searching = needle.length >= 2;
+  const queryTags = searching ? foodTagIdsMatchingQuery(needle) : [];
+  const endorseWhere = searching
+    ? {
+        OR: [
+          { poi: { name: { contains: needle, mode: "insensitive" as const } } },
+          { poi: { searchText: { contains: needle, mode: "insensitive" as const } } },
+          { poi: { category: { contains: needle, mode: "insensitive" as const } } },
+          ...(queryTags.length
+            ? [{ poi: { foodTags: { hasSome: queryTags } } }]
+            : []),
+          { user: { displayName: { contains: needle, mode: "insensitive" as const } } },
+        ],
+      }
+    : undefined;
+  const submissionWhere = searching
+    ? {
+        kind: "restaurant" as const,
+        OR: [
+          { name: { contains: needle, mode: "insensitive" as const } },
+          { address: { contains: needle, mode: "insensitive" as const } },
+          { user: { displayName: { contains: needle, mode: "insensitive" as const } } },
+          ...(queryTags.length ? [{ ethnicities: { hasSome: queryTags } }] : []),
+        ],
+      }
+    : { kind: "restaurant" as const };
   const [endorsements, submissions] = await Promise.all([
     prisma.placeRecommend.findMany({
+      where: endorseWhere,
       orderBy: { createdAt: "desc" },
       take,
       select: {
@@ -108,15 +163,17 @@ export async function listRecentRecommendations(
           select: {
             id: true,
             name: true,
+            category: true,
             communityId: true,
             ethnicities: true,
+            foodTags: true,
             community: { select: { name: true } },
           },
         },
       },
     }),
     prisma.recommendation.findMany({
-      where: { kind: "restaurant" },
+      where: submissionWhere,
       orderBy: { createdAt: "desc" },
       take,
       select: {
@@ -126,6 +183,10 @@ export async function listRecentRecommendations(
         name: true,
         ethnicities: true,
         poiId: true,
+        address: true,
+        latitude: true,
+        longitude: true,
+        yelpId: true,
         user: { select: feedAuthorSelect },
       },
     }),
@@ -144,6 +205,11 @@ export async function listRecentRecommendations(
     communityName: row.poi.community?.name ?? null,
     ethnicities: row.poi.ethnicities ?? [],
     author: mapFeedAuthor(row.user),
+    searchScore: recommendScore(
+      needle,
+      [row.poi.name, row.poi.category, row.poi.community?.name, row.user.displayName],
+      row.poi.foodTags ?? [],
+    ),
   }));
 
   for (const row of submissions) {
@@ -157,13 +223,26 @@ export async function listRecentRecommendations(
       communityId: null,
       communityName: null,
       ethnicities: row.ethnicities ?? [],
+      address: row.address,
+      latitude: row.latitude,
+      longitude: row.longitude,
+      yelpId: row.yelpId,
       author: mapFeedAuthor(row.user),
+      searchScore: recommendScore(
+        needle,
+        [row.name, row.address, row.user.displayName],
+        row.ethnicities ?? [],
+      ),
     });
   }
 
-  places.sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-  );
+  places.sort((a, b) => {
+    if (searching) {
+      const byScore = (b.searchScore ?? 0) - (a.searchScore ?? 0);
+      if (byScore !== 0) return byScore;
+    }
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
   return places.slice(0, take);
 }
 
@@ -198,6 +277,10 @@ export async function listMyRecommendations(
         name: true,
         ethnicities: true,
         poiId: true,
+        address: true,
+        latitude: true,
+        longitude: true,
+        yelpId: true,
       },
     }),
   ]);
@@ -223,6 +306,10 @@ export async function listMyRecommendations(
       communityId: null,
       communityName: null,
       ethnicities: row.ethnicities ?? [],
+      address: row.address,
+      latitude: row.latitude,
+      longitude: row.longitude,
+      yelpId: row.yelpId,
     });
   }
 

@@ -54,7 +54,9 @@
     "yelp:metro": "tsx scripts/sync-yelp-metro.ts",
     "dishes:upsert": "tsx scripts/upsert-seed-dishes.ts",
     "dishes:images": "tsx scripts/set-dish-images.ts",
-    "users:claim-seed": "tsx scripts/claim-seed-user.ts"
+    "users:claim-seed": "tsx scripts/claim-seed-user.ts",
+    "search:backfill": "tsx scripts/backfill-search.ts",
+    "search:embed": "tsx scripts/backfill-embeddings.ts"
   },
   "engines": {
     "node": ">=20.19.0"
