@@ -449,3 +449,27 @@ export async function createRecommendationHandler(
     next(err);
   }
 }
+
+/** DELETE /recommendations/:id — withdraw a recommendation this person sent. */
+export async function deleteRecommendationHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { id } = req.params;
+    const userId = (req as AuthenticatedRequest).userId;
+    const row = await prisma.recommendation.findFirst({
+      where: { id, userId },
+      select: { id: true },
+    });
+    if (!row) {
+      res.status(404).json({ error: "That recommendation is already gone." });
+      return;
+    }
+    await prisma.recommendation.delete({ where: { id: row.id } });
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+}

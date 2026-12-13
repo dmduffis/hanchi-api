@@ -334,3 +334,26 @@ export async function recommendPlace(
 
   return placeRecommendSummary(poiId, poi.ethnicities, userId);
 }
+
+/** Drops this person's recommendation, including a review still waiting on that place. */
+export async function unrecommendPlace(
+  poiId: string,
+  userId: string,
+): Promise<PlaceRecommendSummary | { error: string; status: number }> {
+  const poi = await prisma.poi.findUnique({
+    where: { id: poiId },
+    select: { id: true, ethnicities: true },
+  });
+  if (!poi) {
+    return { error: "That restaurant is no longer available.", status: 400 };
+  }
+
+  await prisma.$transaction([
+    prisma.placeRecommend.deleteMany({ where: { userId, poiId } }),
+    prisma.recommendation.deleteMany({
+      where: { userId, poiId, kind: "restaurant" },
+    }),
+  ]);
+
+  return placeRecommendSummary(poiId, poi.ethnicities, userId);
+}
