@@ -829,7 +829,7 @@ async function upsertYelpBusiness(
   return "upserted";
 }
 
-async function upsertStandaloneYelpBusiness(
+export async function upsertStandaloneYelpBusiness(
   business: YelpBusiness,
 ): Promise<"upserted" | "skipped"> {
   const lat = business.coordinates?.latitude;
