@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  addContributorHandler,
   addItemHandler,
   createCollectionHandler,
   deleteCollectionHandler,
@@ -9,6 +10,7 @@ import {
   listFollowingHandler,
   listMyCollectionsHandler,
   membershipHandler,
+  removeContributorHandler,
   removeItemHandler,
   smartSaveHandler,
   unfollowCollectionHandler,
@@ -30,6 +32,8 @@ collectionsRouter.get("/by-slug/:shareSlug", getBySlugHandler);
 collectionsRouter.get("/:id", getCollectionHandler);
 collectionsRouter.patch("/:id", updateCollectionHandler);
 collectionsRouter.delete("/:id", deleteCollectionHandler);
+collectionsRouter.post("/:id/contributors", addContributorHandler);
+collectionsRouter.delete("/:id/contributors/:userId", removeContributorHandler);
 collectionsRouter.post("/:id/items", addItemHandler);
 collectionsRouter.delete("/:id/items", removeItemHandler);
 collectionsRouter.post("/:id/follow", followCollectionHandler);

@@ -63,6 +63,7 @@ model User {
   favorites         Favorite[]
   collections       Collection[]
   collectionFollows CollectionFollow[]
+  collectionContributions CollectionContributor[]
   mediaAssets       MediaAsset[]
   recommendations   Recommendation[]
   placeRecommends   PlaceRecommend[]
@@ -207,6 +208,7 @@ model Collection {
   updatedAt   DateTime             @updatedAt
   items       CollectionItem[]
   followers   CollectionFollow[]
+  contributors CollectionContributor[]
 
   @@index([userId])
   @@index([visibility])
@@ -224,6 +226,20 @@ model CollectionItem {
   @@unique([collectionId, type, targetId])
   @@index([collectionId])
   @@index([type, targetId])
+}
+
+/// Someone the owner invited to add and remove places on a collection.
+model CollectionContributor {
+  id           String     @id @default(cuid())
+  collectionId String
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+
+  @@unique([collectionId, userId])
+  @@index([userId])
+  @@index([collectionId])
 }
 
 model CollectionFollow {
