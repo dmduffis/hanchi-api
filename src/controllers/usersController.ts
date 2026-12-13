@@ -12,10 +12,14 @@ import {
   resolveApprovedMedia,
 } from "./mediaController";
 
+const DISPLAY_NAME_MAX = 40;
+const BIO_MAX = 280;
+
 function mapUser(user: {
   id: string;
   email: string;
   displayName: string;
+  bio?: string | null;
   avatarUrl: string | null;
   intents: string[];
   cultures: string[];
@@ -24,10 +28,25 @@ function mapUser(user: {
     id: user.id,
     email: user.email,
     displayName: user.displayName,
+    bio: user.bio ?? "",
     avatarUrl: user.avatarUrl ?? null,
     intents: user.intents ?? [],
     cultures: user.cultures ?? [],
   };
+}
+
+function normalizeDisplayName(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const name = raw.replace(/\s+/g, " ").trim();
+  if (!name || name.length > DISPLAY_NAME_MAX) return null;
+  return name;
+}
+
+function normalizeBio(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const bio = raw.trim();
+  if (bio.length > BIO_MAX) return null;
+  return bio;
 }
 
 function routeParam(value: string | string[] | undefined): string {
@@ -120,7 +139,7 @@ export async function getMeHandler(
   }
 }
 
-/** PATCH /users/me — body: { intents?, cultures?, avatarMediaId? } */
+/** PATCH /users/me — body: { displayName?, bio?, intents?, cultures?, avatarMediaId? } */
 export async function updateMeHandler(
   req: Request,
   res: Response,
@@ -135,11 +154,35 @@ export async function updateMeHandler(
     }
 
     const data: {
+      displayName?: string;
+      bio?: string;
       intents?: string[];
       cultures?: string[];
       avatarUrl?: string | null;
     } = {};
     let previousAvatar: string | null | undefined;
+
+    if ("displayName" in (req.body ?? {})) {
+      const displayName = normalizeDisplayName(req.body.displayName);
+      if (displayName === null) {
+        res.status(400).json({
+          error: "displayName must be 1–40 characters",
+        });
+        return;
+      }
+      data.displayName = displayName;
+    }
+
+    if ("bio" in (req.body ?? {})) {
+      const bio = normalizeBio(req.body.bio);
+      if (bio === null) {
+        res.status(400).json({
+          error: "bio must be text up to 280 characters",
+        });
+        return;
+      }
+      data.bio = bio;
+    }
 
     if ("intents" in (req.body ?? {})) {
       const intents = normalizeIntents(req.body.intents);
@@ -205,7 +248,7 @@ export async function updateMeHandler(
 
     if (Object.keys(data).length === 0) {
       res.status(400).json({
-        error: "Provide intents, cultures, and/or avatarMediaId",
+        error: "Provide displayName, bio, intents, cultures, and/or avatarMediaId",
       });
       return;
     }
@@ -300,6 +343,7 @@ export async function getUserHandler(
       select: {
         id: true,
         displayName: true,
+        bio: true,
         avatarUrl: true,
         cultures: true,
       },
@@ -320,6 +364,7 @@ export async function getUserHandler(
     res.json({
       id: user.id,
       displayName: user.displayName,
+      bio: user.bio ?? "",
       avatarUrl: user.avatarUrl ?? null,
       cultures: user.cultures ?? [],
       ...counts,
