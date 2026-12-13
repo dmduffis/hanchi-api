@@ -71,8 +71,67 @@ export async function getCommunityHandler(
       return;
     }
 
-    const poiRows = await listPoisForCommunity(id);
-    res.json(mapCommunityDetail(community, poiRows.map(mapPoi)));
+    const poiLimitRaw =
+      typeof req.query.poiLimit === "string" ? Number(req.query.poiLimit) : NaN;
+    const poiOffsetRaw =
+      typeof req.query.poiOffset === "string"
+        ? Number(req.query.poiOffset)
+        : 0;
+    const pagePois = Number.isFinite(poiLimitRaw);
+    const poiRows = await listPoisForCommunity(
+      id,
+      pagePois
+        ? {
+            limit: poiLimitRaw,
+            offset: Number.isFinite(poiOffsetRaw) ? poiOffsetRaw : 0,
+          }
+        : undefined,
+    );
+    const detail = mapCommunityDetail(community, poiRows.map(mapPoi));
+    res.json(
+      pagePois
+        ? {
+            ...detail,
+            poisHasMore:
+              (Number.isFinite(poiOffsetRaw) ? poiOffsetRaw : 0) +
+                poiRows.length <
+              detail.poiCount,
+          }
+        : detail,
+    );
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function listCommunityPoisHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { id } = req.params;
+    const community = await getCommunityWithGeometry(id);
+    if (!community) {
+      res.status(404).json({ error: "Community not found" });
+      return;
+    }
+    const limitRaw =
+      typeof req.query.limit === "string" ? Number(req.query.limit) : 10;
+    const offsetRaw =
+      typeof req.query.offset === "string" ? Number(req.query.offset) : 0;
+    const limit = Number.isFinite(limitRaw) ? limitRaw : 10;
+    const offset = Number.isFinite(offsetRaw) ? offsetRaw : 0;
+    const poiRows = await listPoisForCommunity(id, { limit, offset });
+    const summary = mapCommunitySummary(community);
+    const safeOffset = Math.max(Math.floor(offset), 0);
+    res.json({
+      poiCount: summary.poiCount,
+      offset: safeOffset,
+      limit: Math.min(Math.max(Math.floor(limit), 1), 50),
+      poisHasMore: safeOffset + poiRows.length < summary.poiCount,
+      pois: poiRows.map(mapPoi),
+    });
   } catch (err) {
     next(err);
   }

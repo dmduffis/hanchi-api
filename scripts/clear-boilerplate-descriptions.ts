@@ -8,6 +8,10 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 import { isBoilerplateWikiDescription } from "../src/lib/wikiCommunityQuality";
+import {
+  flushSearchEmbeddings,
+  indexCommunityLexical,
+} from "../src/lib/searchIndex";
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({
@@ -27,7 +31,9 @@ async function main() {
       where: { id: r.id },
       data: { description: "" },
     });
+    await indexCommunityLexical(r.id);
   }
+  await flushSearchEmbeddings();
   console.log("cleared", bad.length);
 }
 

@@ -2,6 +2,8 @@ import type { Request, Response, NextFunction } from "express";
 import { prisma } from "../lib/prisma";
 import type { AuthenticatedRequest } from "../middleware/auth";
 import type { CreateJournalBody } from "../types";
+import { searchJournalIds } from "../lib/hybridSearch";
+import { indexJournalLexical, flushSearchEmbeddings } from "../lib/searchIndex";
 import { resolveApprovedMedia } from "./mediaController";
 
 const MAX_MOMENT_PHOTOS = 6;
@@ -188,6 +190,13 @@ export async function createJournalHandler(
       }
     }
 
+    try {
+      await indexJournalLexical(entry.id);
+      await flushSearchEmbeddings();
+    } catch (indexErr) {
+      console.error("[journal] search index failed:", indexErr);
+    }
+
     res.status(201).json(mapJournalEntry(entry));
   } catch (err) {
     next(err);
@@ -231,16 +240,118 @@ function feedLimit(raw: unknown): number {
   return Math.min(FEED_MAX, Math.max(1, Math.floor(n)));
 }
 
-/** GET /journal — recent posts from everyone, newest first. */
+const PLACE_JOURNAL_DEFAULT = 50;
+const PLACE_JOURNAL_MAX = 50;
+
+function placeJournalLimit(raw: unknown): number {
+  const n = typeof raw === "string" ? Number(raw) : Number.NaN;
+  if (!Number.isFinite(n)) return PLACE_JOURNAL_DEFAULT;
+  return Math.min(PLACE_JOURNAL_MAX, Math.max(1, Math.floor(n)));
+}
+
+/** GET /pois/:id/journal — moments tagged with this restaurant, newest first. */
+export async function listPoiJournalHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { id } = req.params;
+    if (!id || Array.isArray(id)) {
+      res.status(400).json({ error: "POI id is required" });
+      return;
+    }
+    const poi = await prisma.poi.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (!poi) {
+      res.status(404).json({ error: "POI not found" });
+      return;
+    }
+    const entries = await prisma.journalEntry.findMany({
+      where: { poiId: id },
+      orderBy: { createdAt: "desc" },
+      take: placeJournalLimit(req.query.limit),
+      include: journalInclude,
+    });
+    res.json(entries.map(mapJournalEntry));
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** GET /communities/:id/journal — restaurant-tagged moments for this community. */
+export async function listCommunityJournalHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { id } = req.params;
+    if (!id || Array.isArray(id)) {
+      res.status(400).json({ error: "Community id is required" });
+      return;
+    }
+    const community = await prisma.community.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (!community) {
+      res.status(404).json({ error: "Community not found" });
+      return;
+    }
+    const entries = await prisma.journalEntry.findMany({
+      where: {
+        poiId: { not: null },
+        poi: { communityId: id },
+      },
+      orderBy: { createdAt: "desc" },
+      take: placeJournalLimit(req.query.limit),
+      include: journalInclude,
+    });
+    res.json(entries.map(mapJournalEntry));
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** GET /journal — recent posts, or a full-table search when `q` is set. */
 export async function listJournalFeedHandler(
   req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> {
   try {
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    const limit = feedLimit(req.query.limit);
+    if (q.length >= 2) {
+      const ranked = await searchJournalIds(q, limit);
+      if (ranked.length === 0) {
+        res.json([]);
+        return;
+      }
+      const scoreById = new Map(ranked.map((row) => [row.id, row.score]));
+      const entries = await prisma.journalEntry.findMany({
+        where: { id: { in: ranked.map((row) => row.id) } },
+        include: journalInclude,
+      });
+      const order = new Map(ranked.map((row, index) => [row.id, index]));
+      entries.sort(
+        (a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0),
+      );
+      res.json(
+        entries.map((entry) => ({
+          ...mapJournalEntry(entry),
+          searchScore: scoreById.get(entry.id) ?? 0,
+        })),
+      );
+      return;
+    }
+
     const entries = await prisma.journalEntry.findMany({
       orderBy: { createdAt: "desc" },
-      take: feedLimit(req.query.limit),
+      take: limit,
       include: journalInclude,
     });
     res.json(entries.map(mapJournalEntry));
@@ -375,6 +486,13 @@ export async function updateJournalHandler(
       } catch (stampErr) {
         console.error("[journal] auto-stamp failed:", stampErr);
       }
+    }
+
+    try {
+      await indexJournalLexical(entry.id);
+      await flushSearchEmbeddings();
+    } catch (indexErr) {
+      console.error("[journal] search index failed:", indexErr);
     }
 
     res.json(mapJournalEntry(entry));

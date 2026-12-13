@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { flushSearchEmbeddings, indexPoiLexical } from "./searchIndex";
 import { ethnicitiesFromYelp } from "./ethnicities";
 import { DEFAULT_COMMUNITY_SYNC_RADIUS_M } from "./communityBounds";
 import {
@@ -826,6 +827,7 @@ async function upsertYelpBusiness(
     : await prisma.poi.create({ data });
 
   await setPoiLocation(poi.id, lat, lng);
+  await indexPoiLexical(poi.id);
   return "upserted";
 }
 
@@ -869,6 +871,7 @@ export async function upsertStandaloneYelpBusiness(
     : await prisma.poi.create({ data });
 
   await setPoiLocation(poi.id, lat, lng);
+  await indexPoiLexical(poi.id);
   return "upserted";
 }
 
@@ -978,6 +981,8 @@ export async function syncYelpForMetro(
     else skipped += 1;
   }
 
+  await flushSearchEmbeddings();
+
   return {
     metroId: metro.id,
     metroName: metro.name,
@@ -1064,6 +1069,7 @@ export async function syncYelpForCommunity(
 
   // Safety net: Manhattan Indian spots must not stick to Hicksville, etc.
   await orphanPoisOutsideCommunityBoundary(communityId);
+  await flushSearchEmbeddings();
 
   return {
     communityId,

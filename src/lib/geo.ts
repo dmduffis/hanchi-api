@@ -138,7 +138,16 @@ export async function getCommunityWithGeometry(
 
 export async function listPoisForCommunity(
   communityId: string,
+  opts?: { limit?: number; offset?: number },
 ): Promise<PoiRow[]> {
+  const params: unknown[] = [communityId];
+  let paging = "";
+  if (opts?.limit != null) {
+    const limit = Math.min(Math.max(Math.floor(opts.limit), 1), 50);
+    const offset = Math.max(Math.floor(opts.offset ?? 0), 0);
+    params.push(limit, offset);
+    paging = "LIMIT $2 OFFSET $3";
+  }
   return prisma.$queryRawUnsafe<PoiRow[]>(
     `
     SELECT
@@ -158,8 +167,9 @@ export async function listPoisForCommunity(
     FROM "Poi" p
     WHERE p."communityId" = $1
     ORDER BY p.name ASC
+    ${paging}
     `,
-    communityId,
+    ...params,
   );
 }
 

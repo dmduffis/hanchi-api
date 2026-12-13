@@ -160,16 +160,44 @@ function feedLimit(raw: unknown): number {
   return Math.min(FEED_MAX, Math.max(1, Math.floor(n)));
 }
 
-/** GET /stamps — recent stamps from everyone, newest first. */
+function stampScore(q: string, parts: Array<string | null | undefined>): number {
+  const needle = q.trim().toLowerCase();
+  if (!needle) return 0;
+  let score = 0;
+  for (const part of parts) {
+    const text = part?.toLowerCase() ?? "";
+    if (!text) continue;
+    if (text === needle) score += 3;
+    else if (text.startsWith(needle)) score += 2;
+    else if (text.includes(needle)) score += 1;
+  }
+  return score;
+}
+
+/** GET /stamps — recent stamps, or a full-table search when `q` is set. */
 export async function listStampFeedHandler(
   req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> {
   try {
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
     const stamps = await prisma.stamp.findMany({
+      where:
+        q.length >= 2
+          ? {
+              OR: [
+                { community: { name: { contains: q, mode: "insensitive" } } },
+                { community: { neighborhood: { contains: q, mode: "insensitive" } } },
+                { community: { city: { contains: q, mode: "insensitive" } } },
+                { community: { description: { contains: q, mode: "insensitive" } } },
+                { community: { searchText: { contains: q, mode: "insensitive" } } },
+                { user: { displayName: { contains: q, mode: "insensitive" } } },
+              ],
+            }
+          : undefined,
       orderBy: { earnedAt: "desc" },
-      take: feedLimit(req.query.limit),
+      take: q.length >= 2 ? Math.max(feedLimit(req.query.limit), 50) : feedLimit(req.query.limit),
       include: {
         community: {
           select: {
@@ -193,21 +221,34 @@ export async function listStampFeedHandler(
       },
     });
 
-    res.json(
-      stamps.map((s) => ({
-        id: s.id,
-        userId: s.userId,
-        communityId: s.communityId,
-        earnedAt: s.earnedAt.toISOString(),
-        community: s.community,
-        author: {
-          id: s.user.id,
-          displayName: s.user.displayName,
-          cultures: s.user.cultures ?? [],
-          avatarUrl: s.user.avatarUrl ?? null,
-        },
-      })),
-    );
+    const mapped = stamps.map((s) => ({
+      id: s.id,
+      userId: s.userId,
+      communityId: s.communityId,
+      earnedAt: s.earnedAt.toISOString(),
+      community: s.community,
+      author: {
+        id: s.user.id,
+        displayName: s.user.displayName,
+        cultures: s.user.cultures ?? [],
+        avatarUrl: s.user.avatarUrl ?? null,
+      },
+      searchScore: stampScore(q, [
+        s.community.name,
+        s.community.neighborhood,
+        s.community.city,
+        s.community.description,
+        s.user.displayName,
+      ]),
+    }));
+    if (q.length >= 2) {
+      mapped.sort(
+        (a, b) =>
+          b.searchScore - a.searchScore ||
+          new Date(b.earnedAt).getTime() - new Date(a.earnedAt).getTime(),
+      );
+    }
+    res.json(mapped.slice(0, feedLimit(req.query.limit)));
   } catch (err) {
     next(err);
   }
