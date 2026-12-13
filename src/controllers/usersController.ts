@@ -47,6 +47,24 @@ function followCounts(userId: string): Promise<{
   }));
 }
 
+/** GET /users/me/following — ids of people this account follows. */
+export async function listMyFollowingHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const userId = (req as AuthenticatedRequest).userId;
+    const rows = await prisma.userFollow.findMany({
+      where: { followerId: userId },
+      select: { followingId: true },
+    });
+    res.json(rows.map((row) => row.followingId));
+  } catch (err) {
+    next(err);
+  }
+}
+
 /** GET /users/me/recommends — places this person recommended. */
 export async function listMyRecommendsHandler(
   req: Request,
@@ -56,6 +74,25 @@ export async function listMyRecommendsHandler(
   try {
     const userId = (req as AuthenticatedRequest).userId;
     const places = await listMyRecommendations(userId);
+    res.json(places);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** GET /users/:id/recommends — places this person recommended. */
+export async function listUserRecommendsHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { id } = req.params;
+    if (!id || Array.isArray(id)) {
+      res.status(400).json({ error: "User id is required" });
+      return;
+    }
+    const places = await listMyRecommendations(id);
     res.json(places);
   } catch (err) {
     next(err);

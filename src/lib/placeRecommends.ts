@@ -57,6 +57,116 @@ export type MyPlaceRecommendation = {
   ethnicities: string[];
 };
 
+export type FeedAuthor = {
+  id: string;
+  displayName: string;
+  cultures: string[];
+  avatarUrl: string | null;
+};
+
+export type FeedPlaceRecommendation = MyPlaceRecommendation & {
+  userId: string;
+  author: FeedAuthor;
+};
+
+const feedAuthorSelect = {
+  id: true,
+  displayName: true,
+  cultures: true,
+  avatarUrl: true,
+} as const;
+
+function mapFeedAuthor(user: {
+  id: string;
+  displayName: string;
+  cultures: string[];
+  avatarUrl: string | null;
+}): FeedAuthor {
+  return {
+    id: user.id,
+    displayName: user.displayName,
+    cultures: user.cultures ?? [],
+    avatarUrl: user.avatarUrl ?? null,
+  };
+}
+
+/** Recent recommendations from everyone, newest first. */
+export async function listRecentRecommendations(
+  limit = 60,
+): Promise<FeedPlaceRecommendation[]> {
+  const take = Math.min(100, Math.max(1, Math.floor(limit)));
+  const [endorsements, submissions] = await Promise.all([
+    prisma.placeRecommend.findMany({
+      orderBy: { createdAt: "desc" },
+      take,
+      select: {
+        id: true,
+        userId: true,
+        createdAt: true,
+        user: { select: feedAuthorSelect },
+        poi: {
+          select: {
+            id: true,
+            name: true,
+            communityId: true,
+            ethnicities: true,
+            community: { select: { name: true } },
+          },
+        },
+      },
+    }),
+    prisma.recommendation.findMany({
+      where: { kind: "restaurant" },
+      orderBy: { createdAt: "desc" },
+      take,
+      select: {
+        id: true,
+        userId: true,
+        createdAt: true,
+        name: true,
+        ethnicities: true,
+        poiId: true,
+        user: { select: feedAuthorSelect },
+      },
+    }),
+  ]);
+
+  const endorsed = new Set(
+    endorsements.map((row) => `${row.userId}:${row.poi.id}`),
+  );
+  const places: FeedPlaceRecommendation[] = endorsements.map((row) => ({
+    id: row.id,
+    userId: row.userId,
+    createdAt: row.createdAt.toISOString(),
+    name: row.poi.name,
+    poiId: row.poi.id,
+    communityId: row.poi.communityId,
+    communityName: row.poi.community?.name ?? null,
+    ethnicities: row.poi.ethnicities ?? [],
+    author: mapFeedAuthor(row.user),
+  }));
+
+  for (const row of submissions) {
+    if (row.poiId && endorsed.has(`${row.userId}:${row.poiId}`)) continue;
+    places.push({
+      id: row.id,
+      userId: row.userId,
+      createdAt: row.createdAt.toISOString(),
+      name: row.name,
+      poiId: row.poiId,
+      communityId: null,
+      communityName: null,
+      ethnicities: row.ethnicities ?? [],
+      author: mapFeedAuthor(row.user),
+    });
+  }
+
+  places.sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  );
+  return places.slice(0, take);
+}
+
 /** Places this person recommended, newest first. One row per place. */
 export async function listMyRecommendations(
   userId: string,

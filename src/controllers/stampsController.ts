@@ -151,6 +151,68 @@ export async function toggleStampHandler(
   }
 }
 
+const FEED_DEFAULT = 60;
+const FEED_MAX = 100;
+
+function feedLimit(raw: unknown): number {
+  const n = typeof raw === "string" ? Number(raw) : Number.NaN;
+  if (!Number.isFinite(n)) return FEED_DEFAULT;
+  return Math.min(FEED_MAX, Math.max(1, Math.floor(n)));
+}
+
+/** GET /stamps — recent stamps from everyone, newest first. */
+export async function listStampFeedHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const stamps = await prisma.stamp.findMany({
+      orderBy: { earnedAt: "desc" },
+      take: feedLimit(req.query.limit),
+      include: {
+        community: {
+          select: {
+            id: true,
+            name: true,
+            neighborhood: true,
+            city: true,
+            description: true,
+            heroEmoji: true,
+            imageUrl: true,
+          },
+        },
+        user: {
+          select: {
+            id: true,
+            displayName: true,
+            cultures: true,
+            avatarUrl: true,
+          },
+        },
+      },
+    });
+
+    res.json(
+      stamps.map((s) => ({
+        id: s.id,
+        userId: s.userId,
+        communityId: s.communityId,
+        earnedAt: s.earnedAt.toISOString(),
+        community: s.community,
+        author: {
+          id: s.user.id,
+          displayName: s.user.displayName,
+          cultures: s.user.cultures ?? [],
+          avatarUrl: s.user.avatarUrl ?? null,
+        },
+      })),
+    );
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function listUserStampsHandler(
   req: Request,
   res: Response,
@@ -159,8 +221,12 @@ export async function listUserStampsHandler(
   try {
     const { id } = req.params;
     const authedId = (req as AuthenticatedRequest).userId;
-    if (id !== authedId) {
-      res.status(403).json({ error: "Forbidden" });
+    if (!id || Array.isArray(id)) {
+      res.status(400).json({ error: "User id is required" });
+      return;
+    }
+    if (!authedId) {
+      res.status(401).json({ error: "Missing Authorization Bearer token" });
       return;
     }
     const stamps = await prisma.stamp.findMany({
