@@ -34,8 +34,17 @@ function routeParam(value: string | string[] | undefined): string {
   return value ?? "";
 }
 
-function countFollowers(userId: string): Promise<number> {
-  return prisma.userFollow.count({ where: { followingId: userId } });
+function followCounts(userId: string): Promise<{
+  followerCount: number;
+  followingCount: number;
+}> {
+  return Promise.all([
+    prisma.userFollow.count({ where: { followingId: userId } }),
+    prisma.userFollow.count({ where: { followerId: userId } }),
+  ]).then(([followerCount, followingCount]) => ({
+    followerCount,
+    followingCount,
+  }));
 }
 
 /** GET /users/me/recommends — places this person recommended. */
@@ -66,8 +75,8 @@ export async function getMeHandler(
       res.status(404).json({ error: "User not found" });
       return;
     }
-    const followerCount = await countFollowers(userId);
-    res.json({ ...mapUser(user), followerCount });
+    const counts = await followCounts(userId);
+    res.json({ ...mapUser(user), ...counts });
   } catch (err) {
     next(err);
   }
@@ -175,8 +184,8 @@ export async function updateMeHandler(
       void deleteMediaPublicUrl(previousAvatar);
     }
 
-    const followerCount = await countFollowers(user.id);
-    res.json({ ...mapUser(user), followerCount });
+    const counts = await followCounts(user.id);
+    res.json({ ...mapUser(user), ...counts });
   } catch (err) {
     next(err);
   }
@@ -208,8 +217,8 @@ export async function getUserHandler(
       res.status(404).json({ error: "User not found" });
       return;
     }
-    const [followerCount, follow] = await Promise.all([
-      countFollowers(id),
+    const [counts, follow] = await Promise.all([
+      followCounts(id),
       prisma.userFollow.findUnique({
         where: {
           followerId_followingId: { followerId: viewerId, followingId: id },
@@ -222,7 +231,7 @@ export async function getUserHandler(
       displayName: user.displayName,
       avatarUrl: user.avatarUrl ?? null,
       cultures: user.cultures ?? [],
-      followerCount,
+      ...counts,
       following: Boolean(follow),
     });
   } catch (err) {
@@ -262,8 +271,8 @@ export async function followUserHandler(
       create: { followerId, followingId },
       update: {},
     });
-    const followerCount = await countFollowers(followingId);
-    res.status(201).json({ following: true, userId: followingId, followerCount });
+    const counts = await followCounts(followingId);
+    res.status(201).json({ following: true, userId: followingId, ...counts });
   } catch (err) {
     next(err);
   }
@@ -285,8 +294,8 @@ export async function unfollowUserHandler(
     await prisma.userFollow.deleteMany({
       where: { followerId, followingId },
     });
-    const followerCount = await countFollowers(followingId);
-    res.json({ following: false, userId: followingId, followerCount });
+    const counts = await followCounts(followingId);
+    res.json({ following: false, userId: followingId, ...counts });
   } catch (err) {
     next(err);
   }

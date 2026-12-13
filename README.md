@@ -137,9 +137,9 @@ Server defaults to `http://localhost:3000`. Health check: `GET /health`.
 | `GET`   | `/communities/:id`        | Community + POIs                                                 |
 | `GET`   | `/communities/:id/dishes` | Dishes across POIs in a community                                |
 | `GET`   | `/pois/:id`               | POI + dishes                                                     |
-| `GET`   | `/users/me`               | Current user, including `followerCount` — Bearer token           |
+| `GET`   | `/users/me`               | Current user, including follower and following counts            |
 | `PATCH` | `/users/me`               | Update intents / cultures — Bearer token                         |
-| `GET`   | `/users/:id`              | Public profile: name, cultures, `followerCount`, `following`     |
+| `GET`   | `/users/:id`              | Public profile: name, cultures, both counts, `following`         |
 | `POST`  | `/users/:id/follow`       | Follow a person — Bearer token                                   |
 | `DELETE`| `/users/:id/follow`       | Unfollow a person — Bearer token                                 |
 | `POST`  | `/stamps`                 | Body: `{ communityId }` — Bearer token                           |
