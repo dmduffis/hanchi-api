@@ -4,3 +4,4 @@ dist/
 *.log
 .DS_Store
 scripts/data/wiki-yelp-daily-progress.json
+scripts/data/priority-state-fill-progress.json
