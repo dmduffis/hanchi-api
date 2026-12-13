@@ -202,8 +202,12 @@ export async function listUserJournalHandler(
   try {
     const { id } = req.params;
     const authedId = (req as AuthenticatedRequest).userId;
-    if (id !== authedId) {
-      res.status(403).json({ error: "Forbidden" });
+    if (!id || Array.isArray(id)) {
+      res.status(400).json({ error: "User id is required" });
+      return;
+    }
+    if (!authedId) {
+      res.status(401).json({ error: "Missing Authorization Bearer token" });
       return;
     }
     const entries = await prisma.journalEntry.findMany({

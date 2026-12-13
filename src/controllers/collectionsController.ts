@@ -143,6 +143,49 @@ async function collectionAccess(
   };
 }
 
+/** GET /users/:id/collections — that person's public collections. */
+export async function listUserCollectionsHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const viewerId = (req as AuthenticatedRequest).userId;
+    const id = String(req.params.id ?? "").trim();
+    if (!id) {
+      res.status(400).json({ error: "User id is required" });
+      return;
+    }
+    const owner = await prisma.user.findUnique({
+      where: { id },
+      select: { id: true, displayName: true, avatarUrl: true },
+    });
+    if (!owner) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+    const rows = await prisma.collection.findMany({
+      where: { userId: id, visibility: "public" },
+      orderBy: { updatedAt: "desc" },
+      include: { _count: { select: { items: true } } },
+    });
+    const out = await Promise.all(
+      rows.map(async (collection) => ({
+        ...(await collectionSummary(collection)),
+        ...(viewerId === id ? { role: "owner" as const } : {}),
+        owner: {
+          id: owner.id,
+          displayName: owner.displayName,
+          avatarUrl: owner.avatarUrl ?? null,
+        },
+      })),
+    );
+    res.json(out);
+  } catch (err) {
+    next(err);
+  }
+}
+
 /** GET /collections — mine */
 export async function listMyCollectionsHandler(
   req: Request,
