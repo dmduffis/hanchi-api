@@ -29,6 +29,15 @@ function mapUser(user: {
   };
 }
 
+function routeParam(value: string | string[] | undefined): string {
+  if (Array.isArray(value)) return value[0] ?? "";
+  return value ?? "";
+}
+
+function countFollowers(userId: string): Promise<number> {
+  return prisma.userFollow.count({ where: { followingId: userId } });
+}
+
 /** GET /users/me/recommends — places this person recommended. */
 export async function listMyRecommendsHandler(
   req: Request,
@@ -57,7 +66,8 @@ export async function getMeHandler(
       res.status(404).json({ error: "User not found" });
       return;
     }
-    res.json(mapUser(user));
+    const followerCount = await countFollowers(userId);
+    res.json({ ...mapUser(user), followerCount });
   } catch (err) {
     next(err);
   }
@@ -165,7 +175,118 @@ export async function updateMeHandler(
       void deleteMediaPublicUrl(previousAvatar);
     }
 
-    res.json(mapUser(user));
+    const followerCount = await countFollowers(user.id);
+    res.json({ ...mapUser(user), followerCount });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** GET /users/:id — public profile for the follow button. */
+export async function getUserHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const viewerId = (req as AuthenticatedRequest).userId;
+    const id = routeParam(req.params.id);
+    if (!id || id === "me") {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+    const user = await prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        displayName: true,
+        avatarUrl: true,
+        cultures: true,
+      },
+    });
+    if (!user) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+    const [followerCount, follow] = await Promise.all([
+      countFollowers(id),
+      prisma.userFollow.findUnique({
+        where: {
+          followerId_followingId: { followerId: viewerId, followingId: id },
+        },
+        select: { id: true },
+      }),
+    ]);
+    res.json({
+      id: user.id,
+      displayName: user.displayName,
+      avatarUrl: user.avatarUrl ?? null,
+      cultures: user.cultures ?? [],
+      followerCount,
+      following: Boolean(follow),
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** POST /users/:id/follow */
+export async function followUserHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const followerId = (req as AuthenticatedRequest).userId;
+    const followingId = routeParam(req.params.id);
+    if (!followingId) {
+      res.status(400).json({ error: "User id is required" });
+      return;
+    }
+    if (followingId === followerId || followingId === "me") {
+      res.status(400).json({ error: "Cannot follow yourself" });
+      return;
+    }
+    const target = await prisma.user.findUnique({
+      where: { id: followingId },
+      select: { id: true },
+    });
+    if (!target) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+    await prisma.userFollow.upsert({
+      where: {
+        followerId_followingId: { followerId, followingId },
+      },
+      create: { followerId, followingId },
+      update: {},
+    });
+    const followerCount = await countFollowers(followingId);
+    res.status(201).json({ following: true, userId: followingId, followerCount });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** DELETE /users/:id/follow */
+export async function unfollowUserHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const followerId = (req as AuthenticatedRequest).userId;
+    const followingId = routeParam(req.params.id);
+    if (!followingId || followingId === "me") {
+      res.status(400).json({ error: "User id is required" });
+      return;
+    }
+    await prisma.userFollow.deleteMany({
+      where: { followerId, followingId },
+    });
+    const followerCount = await countFollowers(followingId);
+    res.json({ following: false, userId: followingId, followerCount });
   } catch (err) {
     next(err);
   }

@@ -66,6 +66,24 @@ model User {
   mediaAssets       MediaAsset[]
   recommendations   Recommendation[]
   placeRecommends   PlaceRecommend[]
+  /// People this user follows.
+  following         UserFollow[]       @relation("UserFollows")
+  /// People who follow this user.
+  followers         UserFollow[]       @relation("UserFollowedBy")
+}
+
+/// One person following another. Public and one-way.
+model UserFollow {
+  id          String   @id @default(cuid())
+  followerId  String
+  follower    User     @relation("UserFollows", fields: [followerId], references: [id], onDelete: Cascade)
+  followingId String
+  following   User     @relation("UserFollowedBy", fields: [followingId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@unique([followerId, followingId])
+  @@index([followerId])
+  @@index([followingId])
 }
 
 /// User-uploaded photo after validation + content moderation.
