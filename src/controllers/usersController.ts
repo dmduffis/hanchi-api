@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import { createNotification } from "../lib/notifications";
 import { listMyRecommendations } from "../lib/placeRecommends";
 import { prisma } from "../lib/prisma";
 import type { AuthenticatedRequest } from "../middleware/auth";
@@ -354,6 +355,12 @@ export async function followUserHandler(
       res.status(404).json({ error: "User not found" });
       return;
     }
+    const alreadyFollowing = await prisma.userFollow.findUnique({
+      where: {
+        followerId_followingId: { followerId, followingId },
+      },
+      select: { id: true },
+    });
     await prisma.userFollow.upsert({
       where: {
         followerId_followingId: { followerId, followingId },
@@ -361,6 +368,13 @@ export async function followUserHandler(
       create: { followerId, followingId },
       update: {},
     });
+    if (!alreadyFollowing) {
+      await createNotification({
+        userId: followingId,
+        actorId: followerId,
+        kind: "follow",
+      });
+    }
     const counts = await followCounts(followingId);
     res.status(201).json({ following: true, userId: followingId, ...counts });
   } catch (err) {
@@ -383,6 +397,9 @@ export async function unfollowUserHandler(
     }
     await prisma.userFollow.deleteMany({
       where: { followerId, followingId },
+    });
+    await prisma.notification.deleteMany({
+      where: { userId: followingId, actorId: followerId, kind: "follow" },
     });
     const counts = await followCounts(followingId);
     res.json({ following: false, userId: followingId, ...counts });

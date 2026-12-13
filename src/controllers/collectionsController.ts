@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import type { Collection, CollectionVisibility, FavoriteType } from "@prisma/client";
 import { randomBytes } from "crypto";
+import { createNotification } from "../lib/notifications";
 import { prisma } from "../lib/prisma";
 import type { AuthenticatedRequest } from "../middleware/auth";
 import {
@@ -885,6 +886,12 @@ export async function addContributorHandler(
       }
       await prisma.collectionContributor.create({
         data: { collectionId: id, userId: contributorId },
+      });
+      await createNotification({
+        userId: contributorId,
+        actorId: userId,
+        kind: "contributor",
+        collectionId: id,
       });
     }
 
