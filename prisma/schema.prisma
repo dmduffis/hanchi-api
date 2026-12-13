@@ -51,6 +51,8 @@ model User {
   id                String             @id @default(cuid())
   email             String             @unique
   displayName       String
+  /// Short public intro shown on the profile. Empty when unset.
+  bio               String             @default("")
   /// Moderated public avatar URL (null = initials in clients).
   avatarUrl         String?
   /// Zero or more of: explore | home | learn | bite
