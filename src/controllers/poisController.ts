@@ -8,6 +8,7 @@ import { discoverMapPlaces } from "../lib/mapDiscover";
 import {
   placeRecommendSummary,
   recommendPlace,
+  unrecommendPlace,
 } from "../lib/placeRecommends";
 import { prisma } from "../lib/prisma";
 import type { AuthenticatedRequest } from "../middleware/auth";
@@ -152,6 +153,25 @@ export async function recommendPoiHandler(
       return;
     }
     res.status(201).json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function unrecommendPoiHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { id } = req.params;
+    const userId = (req as AuthenticatedRequest).userId;
+    const result = await unrecommendPlace(id, userId);
+    if ("status" in result) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json(result);
   } catch (err) {
     next(err);
   }
