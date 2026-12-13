@@ -141,6 +141,44 @@ export async function searchYelpBusinessesDetailed(
   };
 }
 
+export type YelpBusinessDetails = YelpBusiness & {
+  photos?: string[];
+};
+
+export async function getYelpBusinessDetails(
+  yelpId: string,
+): Promise<YelpBusinessDetails | null> {
+  const response = await fetch(
+    `https://api.yelp.com/v3/businesses/${encodeURIComponent(yelpId)}`,
+    {
+      headers: {
+        Authorization: `Bearer ${getYelpApiKey()}`,
+        Accept: "application/json",
+      },
+    },
+  );
+
+  if (response.status === 404 || response.status === 403) return null;
+
+  const dailyRemaining = parseHeaderInt(response, "RateLimit-Remaining");
+  const resetTime = response.headers.get("RateLimit-ResetTime");
+  if (response.status === 429) {
+    const body = await response.text();
+    throw new YelpRateLimitError(
+      `Yelp daily rate limit hit: ${body}`,
+      dailyRemaining,
+      resetTime,
+    );
+  }
+
+  if (!response.ok) {
+    const body = await response.text();
+    throw new Error(`Yelp business lookup failed (${response.status}): ${body}`);
+  }
+
+  return (await response.json()) as YelpBusinessDetails;
+}
+
 export function formatYelpAddress(business: YelpBusiness): string | null {
   if (business.location?.display_address?.length) {
     return business.location.display_address.join(", ");
