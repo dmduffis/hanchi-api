@@ -632,7 +632,10 @@ export async function updateCollectionHandler(
           ? req.body.description.trim().slice(0, 280) || null
           : null;
     }
-    if (req.body?.visibility === "public" || req.body?.visibility === "private") {
+    if (
+      !collection.isDefault &&
+      (req.body?.visibility === "public" || req.body?.visibility === "private")
+    ) {
       data.visibility = req.body.visibility;
     }
 
