@@ -26,23 +26,23 @@ const CATEGORY_ETHNICITY_RULES: { match: RegExp; id: string }[] = [
   { match: /\bbangladeshi\b|bengali\b/i, id: "bangladeshi" },
   { match: /\bnepalese\b|nepali\b|himalayan|tibetan|momo\b/i, id: "nepali" },
   { match: /\bafghani\b|afghan\b/i, id: "afghan" },
-  { match: /\bmexican\b|tacos|taqueria|tex-mex/i, id: "mexican" },
-  { match: /\bcolombian\b|arepas?\b|bandeja|empanadas?\b/i, id: "colombian" },
+  { match: /\bmexican\b|taqueria|tex-mex/i, id: "mexican" },
+  { match: /\bcolombian\b|bandeja/i, id: "colombian" },
   { match: /\bdominican\b/i, id: "dominican" },
   {
     match:
-      /\becuadorian\b|ecuador\b|ecuatorian|guayaquil|azogue|hornado|encebollado|brasas?\b|pollo a la brasa|perla del pacifico|hueca|picanteria|manabita|cuenca/i,
+      /\becuadorian\b|ecuador\b|ecuatorian|guayaquil|azogue|hornado|encebollado|perla del pacifico|hueca|picanteria|manabita|cuenca/i,
     id: "ecuadorian",
   },
-  { match: /\bperuvian\b|ceviche/i, id: "peruvian" },
-  { match: /\bvenezuelan\b/i, id: "venezuelan" },
+  { match: /\bperuvian\b/i, id: "peruvian" },
+  { match: /\bvenezuelan\b|\bcachapas?\b/i, id: "venezuelan" },
   { match: /\bcuban\b/i, id: "cuban" },
   { match: /\bpuerto.?rican\b/i, id: "puerto_rican" },
   { match: /\bjamaican\b|jerk\b/i, id: "jamaican" },
   { match: /\bhaitian\b|griot\b/i, id: "haitian" },
   { match: /\btrinidad|tobago/i, id: "trinidadian" },
   {
-    match: /\bguyanese|guyana\b|\bindo-?caribbean|roti\b|doubles\b/i,
+    match: /\bguyanese|guyana\b|\bindo-?caribbean/i,
     id: "guyanese",
   },
   { match: /\bcaribbean\b|west.?indian/i, id: "caribbean" },
@@ -77,7 +77,7 @@ const CATEGORY_ETHNICITY_RULES: { match: RegExp; id: string }[] = [
   {
     // Obvious name / place / dish cues — Yelp often only tags these "Mediterranean".
     match:
-      /\bchaldean\b|\bassyrian\b|\biraqi\b|\biraq\b|baghdad|babylon|babel\b|mosul|basra|nineveh|ninawa|erbil|kirkuk|najaf|karbala|mesopotam|tigris|euphrates|\bfurat\b|rafidain|rafidyn|sumerian|\bmasgouf\b|\bmasgoof\b|\bquzi\b|\bqoozi\b/i,
+      /\bchaldean\b|\bassyrian\b|\biraqi\b|\biraq\b|baghdad|mosul|basra|nineveh|ninawa|erbil|kirkuk|najaf|karbala|mesopotam|tigris|euphrates|\bfurat\b|rafidain|rafidyn|sumerian|\bmasgouf\b|\bmasgoof\b|\bquzi\b|\bqoozi\b/i,
     id: "iraqi",
   },
   { match: /\bmoroccan\b/i, id: "moroccan" },
@@ -98,7 +98,6 @@ const CATEGORY_ETHNICITY_RULES: { match: RegExp; id: string }[] = [
   { match: /\bromanian\b/i, id: "romanian" },
   { match: /\bgreek\b/i, id: "greek" },
   { match: /\bitalian\b/i, id: "italian" },
-  { match: /\bpizza\b|pasta\b/i, id: "italian" },
   { match: /\bpolish\b|pierogi|kielbasa/i, id: "polish" },
   { match: /\bukrainian\b/i, id: "ukrainian" },
   {
@@ -181,26 +180,100 @@ export function isBroadRegionalBusiness(business: YelpBusiness): boolean {
   return ethnicitiesFromText(text).length === 0 && BROAD_REGIONAL.test(text);
 }
 
+/**
+ * Pizza and pasta are Italian when the place is a pizza or pasta restaurant.
+ * A bar, truck, or grill that also sells pizza is not Italian just because
+ * pizza is on the menu.
+ */
+function italianFromPizzaPlace(text: string): boolean {
+  if (!/\bpizzerias?\b|\bpizza\b|\bpasta shops?\b|\bpasta\b/i.test(text)) {
+    return false;
+  }
+  if (/\bpizzerias?\b|\bpizza bar\b/i.test(text)) return true;
+  const pizzaMentions = text.match(/\bpizza\b|\bpasta\b/gi)?.length ?? 0;
+  // Pizza on a bar, truck, or grill menu is not enough to call the place Italian.
+  if (
+    /\b(bars?|cocktail|wine bars?|brewer(?:y|ies)|food trucks?|burgers?|breakfast|brunch|tacos?|steakhouses?)\b/i.test(
+      text,
+    )
+  ) {
+    return pizzaMentions >= 2;
+  }
+  return true;
+}
+
+function firstMatchIndex(text: string, match: RegExp): number {
+  const found = text.match(match);
+  return found?.index ?? -1;
+}
+
+/** Cultures in the order they appear in the text, earliest first. */
+function culturesInAppearanceOrder(text: string, pizzaContext = text): string[] {
+  const hits: { id: string; index: number; order: number }[] = [];
+  CATEGORY_ETHNICITY_RULES.forEach((rule, order) => {
+    const index = firstMatchIndex(text, rule.match);
+    if (index < 0) return;
+    hits.push({ id: rule.id, index, order });
+  });
+
+  if (
+    italianFromPizzaPlace(pizzaContext) &&
+    /\bpizzerias?\b|\bpizza\b|\bpasta shops?\b|\bpasta\b/i.test(text)
+  ) {
+    const pizza = text.match(/\bpizzerias?\b|\bpizza\b|\bpasta shops?\b|\bpasta\b/i);
+    if (pizza?.index != null) {
+      hits.push({ id: "italian", index: pizza.index, order: CATEGORY_ETHNICITY_RULES.length });
+    }
+  }
+
+  hits.sort((a, b) => a.index - b.index || a.order - b.order);
+  const ids: string[] = [];
+  for (const hit of hits) {
+    if (ids.includes(hit.id)) continue;
+    ids.push(hit.id);
+    if (ids.length >= 2) break;
+  }
+  return ids;
+}
+
+function appendCultures(ids: string[], extra: string[]): string[] {
+  for (const id of extra) {
+    if (ids.includes(id)) continue;
+    ids.push(id);
+    if (ids.length >= 2) break;
+  }
+  return ids;
+}
+
 /** Infer up to 2 ethnicity ids from free text (Yelp categories, POI category, name). */
 export function ethnicitiesFromText(text: string): string[] {
   const folded = fold(text);
   for (const rule of NAME_ETHNICITY_OVERRIDES) {
     if (rule.match.test(folded)) return [rule.id];
   }
-
-  const ids: string[] = [];
-  for (const rule of CATEGORY_ETHNICITY_RULES) {
-    if (!rule.match.test(folded)) continue;
-    if (ids.includes(rule.id)) continue;
-    ids.push(rule.id);
-    if (ids.length >= 2) break;
-  }
-  return ids;
+  return culturesInAppearanceOrder(folded);
 }
 
 /** Infer up to 2 ethnicity ids for a restaurant from Yelp categories / name. */
 export function ethnicitiesFromYelp(business: YelpBusiness): string[] {
-  return ethnicitiesFromText(haystackFromBusiness(business));
+  const full = haystackFromBusiness(business);
+  for (const rule of NAME_ETHNICITY_OVERRIDES) {
+    if (rule.match.test(full)) return [rule.id];
+  }
+
+  const ids: string[] = [];
+  // Yelp lists categories in its own order. Keep the first culture it names.
+  for (const category of business.categories ?? []) {
+    const piece = fold([category.title, category.alias].filter(Boolean).join(" "));
+    if (!piece) continue;
+    appendCultures(ids, culturesInAppearanceOrder(piece, full));
+    if (ids.length >= 2) return ids;
+  }
+
+  if (ids.length < 2) {
+    appendCultures(ids, culturesInAppearanceOrder(fold(business.name ?? ""), full));
+  }
+  return ids;
 }
 
 const KNOWN_ETHNICITY_IDS = new Set<string>([
