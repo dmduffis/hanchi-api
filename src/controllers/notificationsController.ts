@@ -5,6 +5,47 @@ import type { AuthenticatedRequest } from "../middleware/auth";
 
 const LIST_LIMIT = 100;
 
+function firstPhotoUrl(
+  photoUrls: string[] | null | undefined,
+  photoUrl: string | null | undefined,
+): string | null {
+  const fromList = photoUrls?.find((url) => url.trim().length > 0)?.trim();
+  if (fromList) return fromList;
+  const single = photoUrl?.trim();
+  return single ? single : null;
+}
+
+/** First photo on each liked journal moment. Other moment kinds have no photo. */
+async function likeMomentPhotos(
+  momentIds: string[],
+): Promise<Record<string, string>> {
+  const journalIds = [
+    ...new Set(
+      momentIds.filter(
+        (id) =>
+          id &&
+          !id.startsWith("stamp-") &&
+          !id.startsWith("recommend-") &&
+          !id.startsWith("group-") &&
+          !id.startsWith("shared-") &&
+          !id.startsWith("try-"),
+      ),
+    ),
+  ];
+  const photos: Record<string, string> = {};
+  if (journalIds.length === 0) return photos;
+
+  const entries = await prisma.journalEntry.findMany({
+    where: { id: { in: journalIds } },
+    select: { id: true, photoUrl: true, photoUrls: true },
+  });
+  for (const entry of entries) {
+    const photo = firstPhotoUrl(entry.photoUrls, entry.photoUrl);
+    if (photo) photos[entry.id] = photo;
+  }
+  return photos;
+}
+
 /** GET /notifications */
 export async function listNotificationsHandler(
   req: Request,
@@ -32,6 +73,12 @@ export async function listNotificationsHandler(
       }),
     ]);
 
+    const photos = await likeMomentPhotos(
+      rows
+        .filter((row) => row.kind === "like" && row.momentId)
+        .map((row) => row.momentId as string),
+    );
+
     res.json({
       unreadCount,
       notifications: rows.map((row) => ({
@@ -48,6 +95,10 @@ export async function listNotificationsHandler(
           ? { id: row.collection.id, name: row.collection.name }
           : null,
         momentId: row.momentId ?? null,
+        momentPhotoUrl:
+          row.kind === "like" && row.momentId
+            ? (photos[row.momentId] ?? null)
+            : null,
       })),
     });
   } catch (err) {
