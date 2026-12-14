@@ -47,6 +47,7 @@ export async function listNotificationsHandler(
         collection: row.collection
           ? { id: row.collection.id, name: row.collection.name }
           : null,
+        momentId: row.momentId ?? null,
       })),
     });
   } catch (err) {
