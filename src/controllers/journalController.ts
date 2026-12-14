@@ -5,6 +5,7 @@ import type { CreateJournalBody } from "../types";
 import { searchJournalIds } from "../lib/hybridSearch";
 import { indexJournalLexical, flushSearchEmbeddings } from "../lib/searchIndex";
 import { resolveApprovedMedia } from "./mediaController";
+import { deleteMomentLikes } from "../lib/momentLikes";
 
 const MAX_MOMENT_PHOTOS = 6;
 
@@ -389,6 +390,9 @@ export async function deleteJournalHandler(
     }
 
     await prisma.journalEntry.delete({ where: { id } });
+    await deleteMomentLikes(id).catch((likeErr) => {
+      console.error("[journal] like cleanup failed:", likeErr);
+    });
     res.json({ ok: true, id });
   } catch (err) {
     next(err);

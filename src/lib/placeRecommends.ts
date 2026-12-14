@@ -4,6 +4,7 @@ import {
 } from "./ethnicityCountries";
 import { foodTagIdsMatchingQuery } from "./foodTags";
 import { prisma } from "./prisma";
+import { deleteMomentLikes } from "./momentLikes";
 
 const DAILY_LIMIT = 20;
 const NAMES_PER_SIDE = 8;
@@ -435,12 +436,23 @@ export async function unrecommendPlace(
     return { error: "That restaurant is no longer available.", status: 400 };
   }
 
+  const existing = await prisma.placeRecommend.findUnique({
+    where: { userId_poiId: { userId, poiId } },
+    select: { id: true },
+  });
+
   await prisma.$transaction([
     prisma.placeRecommend.deleteMany({ where: { userId, poiId } }),
     prisma.recommendation.deleteMany({
       where: { userId, poiId, kind: "restaurant" },
     }),
   ]);
+
+  if (existing) {
+    await deleteMomentLikes(`recommend-${existing.id}`).catch((likeErr) => {
+      console.error("[recommends] like cleanup failed:", likeErr);
+    });
+  }
 
   return placeRecommendSummary(poiId, poi.ethnicities, userId);
 }

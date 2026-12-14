@@ -75,6 +75,21 @@ model User {
   followers         UserFollow[]       @relation("UserFollowedBy")
   notifications     Notification[]     @relation("NotificationRecipient")
   notificationsSent Notification[]     @relation("NotificationActor")
+  momentLikes       MomentLike[]
+}
+
+/// One person's like on a moment. Counts are shared; each account has its own row.
+model MomentLike {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Client moment id: journal id, stamp-…, recommend-…, or a grouped card id.
+  momentId  String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, momentId])
+  @@index([momentId])
+  @@index([userId])
 }
 
 /// In-app notice for one person. `kind` is open so later events can be added.
@@ -84,10 +99,12 @@ model Notification {
   user         User        @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
   actorId      String
   actor        User        @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
-  /// follow | contributor | later kinds
+  /// follow | contributor | like | later kinds
   kind         String
   collectionId String?
   collection   Collection? @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  /// Moment this notice is about, when the kind is a like.
+  momentId     String?
   readAt       DateTime?
   createdAt    DateTime    @default(now())
 

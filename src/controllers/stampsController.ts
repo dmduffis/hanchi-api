@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 import { prisma } from "../lib/prisma";
 import type { AuthenticatedRequest } from "../middleware/auth";
 import type { CreateStampBody, DeleteStampBody } from "../types";
+import { deleteMomentLikes } from "../lib/momentLikes";
 
 export async function createStampHandler(
   req: Request,
@@ -77,9 +78,20 @@ export async function deleteStampHandler(
 
     const userId = (req as AuthenticatedRequest).userId;
 
+    const existing = await prisma.stamp.findMany({
+      where: { userId, communityId },
+      select: { id: true },
+    });
     await prisma.stamp.deleteMany({
       where: { userId, communityId },
     });
+    await Promise.all(
+      existing.map((stamp) =>
+        deleteMomentLikes(`stamp-${stamp.id}`).catch((likeErr) => {
+          console.error("[stamps] like cleanup failed:", likeErr);
+        }),
+      ),
+    );
 
     res.json({ stamped: false, communityId, userId });
   } catch (err) {
@@ -109,6 +121,9 @@ export async function toggleStampHandler(
 
     if (existing) {
       await prisma.stamp.delete({ where: { id: existing.id } });
+      await deleteMomentLikes(`stamp-${existing.id}`).catch((likeErr) => {
+        console.error("[stamps] like cleanup failed:", likeErr);
+      });
       res.json({ stamped: false, communityId, userId });
       return;
     }
