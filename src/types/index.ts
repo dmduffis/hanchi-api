@@ -135,6 +135,8 @@ export interface CreateJournalBody {
   mediaId?: string | null;
   /** Up to 6 approved /media asset ids (purpose moment). */
   mediaIds?: string[] | null;
+  /** People the author follows, in display order. At most 10. */
+  taggedUserIds?: string[] | null;
   /** Optional; defaults to authenticated stub user (x-user-id). */
   userId?: string;
 }
@@ -143,6 +145,8 @@ export interface UpdateJournalBody {
   note?: string;
   communityId?: string | null;
   poiId?: string | null;
+  /** Replaces the tagged friends. Omit to leave them unchanged. */
+  taggedUserIds?: string[] | null;
 }
 
 export interface ApiError {

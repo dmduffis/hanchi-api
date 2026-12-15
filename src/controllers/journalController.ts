@@ -6,8 +6,10 @@ import { searchJournalIds } from "../lib/hybridSearch";
 import { indexJournalLexical, flushSearchEmbeddings } from "../lib/searchIndex";
 import { resolveApprovedMedia } from "./mediaController";
 import { deleteMomentLikes } from "../lib/momentLikes";
+import { createNotification } from "../lib/notifications";
 
 const MAX_MOMENT_PHOTOS = 6;
+const MAX_MOMENT_TAGS = 10;
 
 const journalInclude = {
   community: { select: { id: true, name: true } },
@@ -26,6 +28,20 @@ const journalInclude = {
       displayName: true,
       cultures: true,
       avatarUrl: true,
+    },
+  },
+  tags: {
+    orderBy: { position: "asc" as const },
+    select: {
+      position: true,
+      user: {
+        select: {
+          id: true,
+          displayName: true,
+          cultures: true,
+          avatarUrl: true,
+        },
+      },
     },
   },
 } as const;
@@ -53,6 +69,15 @@ type JournalWithPlace = {
     cultures: string[];
     avatarUrl: string | null;
   };
+  tags: {
+    position: number;
+    user: {
+      id: string;
+      displayName: string;
+      cultures: string[];
+      avatarUrl: string | null;
+    };
+  }[];
 };
 
 function mapJournalEntry(entry: JournalWithPlace) {
@@ -88,7 +113,89 @@ function mapJournalEntry(entry: JournalWithPlace) {
           ethnicities: entry.poi.ethnicities ?? [],
         }
       : null,
+    tagged: (entry.tags ?? []).map((tag) => ({
+      id: tag.user.id,
+      displayName: tag.user.displayName,
+      cultures: tag.user.cultures ?? [],
+      avatarUrl: tag.user.avatarUrl ?? null,
+    })),
   };
+}
+
+type TaggedIds =
+  | { ok: true; ids: string[] }
+  | { ok: false; status: number; error: string };
+
+/** Friends the author follows, in the order sent. Self and duplicates drop out. */
+async function resolveTaggedUserIds(
+  authorId: string,
+  raw: unknown,
+): Promise<TaggedIds> {
+  if (raw == null) return { ok: true, ids: [] };
+  if (!Array.isArray(raw)) {
+    return { ok: false, status: 400, error: "taggedUserIds must be a list" };
+  }
+
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const value of raw) {
+    if (typeof value !== "string") continue;
+    const id = value.trim();
+    if (!id || id === authorId || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+
+  if (ids.length > MAX_MOMENT_TAGS) {
+    return {
+      ok: false,
+      status: 400,
+      error: `You can tag up to ${MAX_MOMENT_TAGS} people`,
+    };
+  }
+  if (ids.length === 0) return { ok: true, ids: [] };
+
+  const follows = await prisma.userFollow.findMany({
+    where: { followerId: authorId, followingId: { in: ids } },
+    select: { followingId: true },
+  });
+  const allowed = new Set(follows.map((row) => row.followingId));
+  if (ids.some((id) => !allowed.has(id))) {
+    return { ok: false, status: 400, error: "You can tag people you follow" };
+  }
+  return { ok: true, ids };
+}
+
+async function syncTagNotices(
+  actorId: string,
+  momentId: string,
+  previousIds: string[],
+  nextIds: string[],
+): Promise<void> {
+  const previous = new Set(previousIds);
+  const next = new Set(nextIds);
+  const added = nextIds.filter((id) => !previous.has(id));
+  const removed = previousIds.filter((id) => !next.has(id));
+  await Promise.all([
+    ...added.map((userId) =>
+      createNotification({
+        userId,
+        actorId,
+        kind: "tag",
+        momentId,
+      }),
+    ),
+    removed.length > 0
+      ? prisma.notification.deleteMany({
+          where: {
+            kind: "tag",
+            momentId,
+            actorId,
+            userId: { in: removed },
+          },
+        })
+      : Promise.resolve(),
+  ]);
 }
 
 /** Passport stamp when a moment is tied to a community (create or edit). */
@@ -171,6 +278,12 @@ export async function createJournalHandler(
       }
     }
 
+    const tagged = await resolveTaggedUserIds(userId, body.taggedUserIds);
+    if (!tagged.ok) {
+      res.status(tagged.status).json({ error: tagged.error });
+      return;
+    }
+
     const entry = await prisma.journalEntry.create({
       data: {
         userId,
@@ -179,6 +292,16 @@ export async function createJournalHandler(
         poiId,
         photoUrl: photoUrls[0] ?? null,
         photoUrls,
+        ...(tagged.ids.length > 0
+          ? {
+              tags: {
+                create: tagged.ids.map((taggedUserId, position) => ({
+                  userId: taggedUserId,
+                  position,
+                })),
+              },
+            }
+          : {}),
       },
       include: journalInclude,
     });
@@ -196,6 +319,14 @@ export async function createJournalHandler(
       await flushSearchEmbeddings();
     } catch (indexErr) {
       console.error("[journal] search index failed:", indexErr);
+    }
+
+    if (tagged.ids.length > 0) {
+      try {
+        await syncTagNotices(userId, entry.id, [], tagged.ids);
+      } catch (noticeErr) {
+        console.error("[journal] tag notify failed:", noticeErr);
+      }
     }
 
     res.status(201).json(mapJournalEntry(entry));
@@ -390,7 +521,10 @@ export async function deleteJournalHandler(
     }
 
     await prisma.journalEntry.delete({ where: { id } });
-    await deleteMomentLikes(id).catch((likeErr) => {
+    await Promise.all([
+      deleteMomentLikes(id),
+      prisma.notification.deleteMany({ where: { kind: "tag", momentId: id } }),
+    ]).catch((likeErr) => {
       console.error("[journal] like cleanup failed:", likeErr);
     });
     res.json({ ok: true, id });
@@ -399,7 +533,7 @@ export async function deleteJournalHandler(
   }
 }
 
-/** PATCH /journal/:id — owner only; note / place. Photos unchanged. */
+/** PATCH /journal/:id — owner only; note, place, and tagged friends. Photos unchanged. */
 export async function updateJournalHandler(
   req: Request,
   res: Response,
@@ -427,6 +561,7 @@ export async function updateJournalHandler(
       note?: string;
       communityId?: string | null;
       poiId?: string | null;
+      taggedUserIds?: unknown;
     };
 
     const data: {
@@ -473,16 +608,53 @@ export async function updateJournalHandler(
       data.poiId = poiId;
     }
 
-    if (Object.keys(data).length === 0) {
+    const replaceTags = "taggedUserIds" in body;
+    let nextTagIds: string[] = [];
+    if (replaceTags) {
+      const tagged = await resolveTaggedUserIds(userId, body.taggedUserIds);
+      if (!tagged.ok) {
+        res.status(tagged.status).json({ error: tagged.error });
+        return;
+      }
+      nextTagIds = tagged.ids;
+    }
+
+    if (Object.keys(data).length === 0 && !replaceTags) {
       res.status(400).json({ error: "No fields to update" });
       return;
     }
 
-    const entry = await prisma.journalEntry.update({
-      where: { id },
-      data,
-      include: journalInclude,
-    });
+    const previousTags = replaceTags
+      ? await prisma.journalTag.findMany({
+          where: { journalId: id },
+          select: { userId: true },
+        })
+      : [];
+
+    if (replaceTags) {
+      await prisma.journalTag.deleteMany({ where: { journalId: id } });
+      if (nextTagIds.length > 0) {
+        await prisma.journalTag.createMany({
+          data: nextTagIds.map((taggedUserId, position) => ({
+            journalId: id,
+            userId: taggedUserId,
+            position,
+          })),
+        });
+      }
+    }
+
+    const entry =
+      Object.keys(data).length > 0
+        ? await prisma.journalEntry.update({
+            where: { id },
+            data,
+            include: journalInclude,
+          })
+        : await prisma.journalEntry.findUniqueOrThrow({
+            where: { id },
+            include: journalInclude,
+          });
 
     if (entry.communityId) {
       try {
@@ -497,6 +669,19 @@ export async function updateJournalHandler(
       await flushSearchEmbeddings();
     } catch (indexErr) {
       console.error("[journal] search index failed:", indexErr);
+    }
+
+    if (replaceTags) {
+      try {
+        await syncTagNotices(
+          userId,
+          id,
+          previousTags.map((tag) => tag.userId),
+          nextTagIds,
+        );
+      } catch (noticeErr) {
+        console.error("[journal] tag notify failed:", noticeErr);
+      }
     }
 
     res.json(mapJournalEntry(entry));
