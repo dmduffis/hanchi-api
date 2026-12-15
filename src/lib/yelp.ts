@@ -68,6 +68,8 @@ type YelpSearchParams = {
   categories?: string;
   limit?: number;
   offset?: number;
+  /** Yelp sort_by. Distance walks outward so a local scan does not stop at popular chains. */
+  sortBy?: "best_match" | "rating" | "review_count" | "distance";
 } & (
   | { latitude: number; longitude: number; location?: never }
   | { location: string; latitude?: never; longitude?: never }
@@ -103,6 +105,7 @@ export async function searchYelpBusinessesDetailed(
   url.searchParams.set("limit", String(Math.min(params.limit ?? 20, 50)));
   if (params.offset) url.searchParams.set("offset", String(params.offset));
   if (params.term) url.searchParams.set("term", params.term);
+  if (params.sortBy) url.searchParams.set("sort_by", params.sortBy);
   url.searchParams.set(
     "categories",
     params.categories ?? "restaurants,food,cafes,gourmet",
