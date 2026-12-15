@@ -166,9 +166,10 @@ async function resolveTaggedUserIds(
   return { ok: true, ids };
 }
 
-async function syncTagNotices(
+async function syncPersonNotices(
   actorId: string,
   momentId: string,
+  kind: "tag" | "mention",
   previousIds: string[],
   nextIds: string[],
 ): Promise<void> {
@@ -181,14 +182,14 @@ async function syncTagNotices(
       createNotification({
         userId,
         actorId,
-        kind: "tag",
+        kind,
         momentId,
       }),
     ),
     removed.length > 0
       ? prisma.notification.deleteMany({
           where: {
-            kind: "tag",
+            kind,
             momentId,
             actorId,
             userId: { in: removed },
@@ -196,6 +197,35 @@ async function syncTagNotices(
         })
       : Promise.resolve(),
   ]);
+}
+
+const MENTION_TOKEN = /@\[([^\]|]+)\|([^\]|]*)\|([^\]|]*)\]/g;
+
+function mentionIdsInNote(note: string): string[] {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const match of note.matchAll(MENTION_TOKEN)) {
+    const id = match[1]?.trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+    if (ids.length >= MAX_MOMENT_TAGS) break;
+  }
+  return ids;
+}
+
+async function followedMentionIds(
+  authorId: string,
+  ids: string[],
+): Promise<string[]> {
+  const unique = ids.filter((id) => id && id !== authorId);
+  if (unique.length === 0) return [];
+  const follows = await prisma.userFollow.findMany({
+    where: { followerId: authorId, followingId: { in: unique } },
+    select: { followingId: true },
+  });
+  const allowed = new Set(follows.map((row) => row.followingId));
+  return unique.filter((id) => allowed.has(id));
 }
 
 /** Passport stamp when a moment is tied to a community (create or edit). */
@@ -323,10 +353,19 @@ export async function createJournalHandler(
 
     if (tagged.ids.length > 0) {
       try {
-        await syncTagNotices(userId, entry.id, [], tagged.ids);
+        await syncPersonNotices(userId, entry.id, "tag", [], tagged.ids);
       } catch (noticeErr) {
         console.error("[journal] tag notify failed:", noticeErr);
       }
+    }
+
+    try {
+      const mentioned = await followedMentionIds(userId, mentionIdsInNote(note));
+      if (mentioned.length > 0) {
+        await syncPersonNotices(userId, entry.id, "mention", [], mentioned);
+      }
+    } catch (noticeErr) {
+      console.error("[journal] mention notify failed:", noticeErr);
     }
 
     res.status(201).json(mapJournalEntry(entry));
@@ -523,7 +562,9 @@ export async function deleteJournalHandler(
     await prisma.journalEntry.delete({ where: { id } });
     await Promise.all([
       deleteMomentLikes(id),
-      prisma.notification.deleteMany({ where: { kind: "tag", momentId: id } }),
+      prisma.notification.deleteMany({
+        where: { kind: { in: ["tag", "mention"] }, momentId: id },
+      }),
     ]).catch((likeErr) => {
       console.error("[journal] like cleanup failed:", likeErr);
     });
@@ -673,14 +714,37 @@ export async function updateJournalHandler(
 
     if (replaceTags) {
       try {
-        await syncTagNotices(
+        await syncPersonNotices(
           userId,
           id,
+          "tag",
           previousTags.map((tag) => tag.userId),
           nextTagIds,
         );
       } catch (noticeErr) {
         console.error("[journal] tag notify failed:", noticeErr);
+      }
+    }
+
+    if (typeof data.note === "string") {
+      try {
+        const previousMentions = await followedMentionIds(
+          userId,
+          mentionIdsInNote(existing.note),
+        );
+        const nextMentions = await followedMentionIds(
+          userId,
+          mentionIdsInNote(data.note),
+        );
+        await syncPersonNotices(
+          userId,
+          id,
+          "mention",
+          previousMentions,
+          nextMentions,
+        );
+      } catch (noticeErr) {
+        console.error("[journal] mention notify failed:", noticeErr);
       }
     }
 
