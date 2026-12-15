@@ -76,6 +76,7 @@ model User {
   notifications     Notification[]     @relation("NotificationRecipient")
   notificationsSent Notification[]     @relation("NotificationActor")
   momentLikes       MomentLike[]
+  journalTags       JournalTag[]
 }
 
 /// One person's like on a moment. Counts are shared; each account has its own row.
@@ -370,11 +371,28 @@ model JournalEntry {
   fts         Unsupported("tsvector")?
   embedding   Unsupported("vector(512)")?
   createdAt   DateTime   @default(now())
+  /// Friends the author tagged, in the order they chose.
+  tags        JournalTag[]
 
   @@index([userId])
   @@index([communityId])
   @@index([poiId])
   @@index([createdAt])
+}
+
+/// A friend tagged on a moment. The author follows them when the tag is saved.
+model JournalTag {
+  journalId String
+  journal   JournalEntry @relation(fields: [journalId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 0-based order chosen by the author.
+  position  Int
+  createdAt DateTime     @default(now())
+
+  @@id([journalId, userId])
+  @@index([userId])
+  @@index([journalId, position])
 }
 
 model Route {

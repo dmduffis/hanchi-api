@@ -285,6 +285,7 @@ export async function searchUsersHandler(
       id: true,
       displayName: true,
       avatarUrl: true,
+      cultures: true,
     } as const;
 
     if (!q) {
@@ -299,6 +300,7 @@ export async function searchUsersHandler(
           id: row.following.id,
           displayName: row.following.displayName,
           avatarUrl: row.following.avatarUrl ?? null,
+          cultures: row.following.cultures ?? [],
         })),
       );
       return;
@@ -318,6 +320,7 @@ export async function searchUsersHandler(
         id: person.id,
         displayName: person.displayName,
         avatarUrl: person.avatarUrl ?? null,
+        cultures: person.cultures ?? [],
       })),
     );
   } catch (err) {
