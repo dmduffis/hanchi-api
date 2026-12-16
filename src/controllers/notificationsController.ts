@@ -15,10 +15,10 @@ function firstPhotoUrl(
   return single ? single : null;
 }
 
-/** First photo on each liked journal moment. Other moment kinds have no photo. */
-async function likeMomentPhotos(
+/** Photo and author for a moment a notice can open. */
+async function momentNotices(
   momentIds: string[],
-): Promise<Record<string, string>> {
+): Promise<Record<string, { photoUrl: string | null; authorId: string }>> {
   const journalIds = [
     ...new Set(
       momentIds.filter(
@@ -32,18 +32,20 @@ async function likeMomentPhotos(
       ),
     ),
   ];
-  const photos: Record<string, string> = {};
-  if (journalIds.length === 0) return photos;
+  const notices: Record<string, { photoUrl: string | null; authorId: string }> = {};
+  if (journalIds.length === 0) return notices;
 
   const entries = await prisma.journalEntry.findMany({
     where: { id: { in: journalIds } },
-    select: { id: true, photoUrl: true, photoUrls: true },
+    select: { id: true, userId: true, photoUrl: true, photoUrls: true },
   });
   for (const entry of entries) {
-    const photo = firstPhotoUrl(entry.photoUrls, entry.photoUrl);
-    if (photo) photos[entry.id] = photo;
+    notices[entry.id] = {
+      photoUrl: firstPhotoUrl(entry.photoUrls, entry.photoUrl),
+      authorId: entry.userId,
+    };
   }
-  return photos;
+  return notices;
 }
 
 /** GET /notifications */
@@ -73,9 +75,10 @@ export async function listNotificationsHandler(
       }),
     ]);
 
-    const photos = await likeMomentPhotos(
+    const momentKinds = new Set(["like", "comment", "reply"]);
+    const moments = await momentNotices(
       rows
-        .filter((row) => (row.kind === "like" || row.kind === "comment") && row.momentId)
+        .filter((row) => momentKinds.has(row.kind) && row.momentId)
         .map((row) => row.momentId as string),
     );
 
@@ -95,9 +98,13 @@ export async function listNotificationsHandler(
           ? { id: row.collection.id, name: row.collection.name }
           : null,
         momentId: row.momentId ?? null,
+        momentAuthorId:
+          row.momentId && momentKinds.has(row.kind)
+            ? (moments[row.momentId]?.authorId ?? null)
+            : null,
         momentPhotoUrl:
-          (row.kind === "like" || row.kind === "comment") && row.momentId
-            ? (photos[row.momentId] ?? null)
+          row.momentId && momentKinds.has(row.kind)
+            ? (moments[row.momentId]?.photoUrl ?? null)
             : null,
       })),
     });
