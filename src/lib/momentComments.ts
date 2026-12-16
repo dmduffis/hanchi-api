@@ -194,6 +194,7 @@ export async function createComment(
 
   let rootId: string | null = null;
   let replyToUserId: string | null = null;
+  let replyTargetId: string | null = null;
   if (parentId) {
     const parent = await prisma.momentComment.findUnique({
       where: { id: parentId },
@@ -203,6 +204,7 @@ export async function createComment(
       return { ok: false, status: 400, error: "Reply to a comment on this post." };
     }
     rootId = parent.parentId ?? parent.id;
+    replyTargetId = parent.userId;
     if (parent.parentId) replyToUserId = parent.userId;
   }
 
@@ -217,14 +219,26 @@ export async function createComment(
     include: { ...commentInclude, likes: likesFor(userId) },
   });
 
-  if (moment.userId !== userId) {
-    await createNotification({
-      userId: moment.userId,
-      actorId: userId,
-      kind: "comment",
-      momentId,
-    });
+  const notices: Array<{ userId: string; kind: "comment" | "reply" }> = [];
+  if (replyTargetId && replyTargetId !== userId) {
+    notices.push({ userId: replyTargetId, kind: "reply" });
   }
+  if (
+    moment.userId !== userId &&
+    !notices.some((notice) => notice.userId === moment.userId)
+  ) {
+    notices.push({ userId: moment.userId, kind: "comment" });
+  }
+  await Promise.all(
+    notices.map((notice) =>
+      createNotification({
+        userId: notice.userId,
+        actorId: userId,
+        kind: notice.kind,
+        momentId,
+      }),
+    ),
+  );
 
   return { ok: true, parentId: rootId, comment: toReply(created) };
 }
@@ -322,7 +336,11 @@ export async function deleteComment(
   });
   if (remaining === 0) {
     await prisma.notification.deleteMany({
-      where: { actorId: userId, kind: "comment", momentId: comment.momentId },
+      where: {
+        actorId: userId,
+        kind: { in: ["comment", "reply"] },
+        momentId: comment.momentId,
+      },
     });
   }
   return { ok: true };
