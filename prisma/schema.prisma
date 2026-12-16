@@ -28,6 +28,7 @@ enum CollectionVisibility {
 enum MediaPurpose {
   moment
   avatar
+  gathering
 }
 
 enum MediaStatus {
@@ -47,39 +48,57 @@ enum RecommendationStatus {
   dismissed
 }
 
+enum GatheringVisibility {
+  public
+  invite_only
+}
+
+enum GatheringStatus {
+  published
+  cancelled
+}
+
+enum GatheringParticipantState {
+  going
+  invited
+  removed
+}
+
 model User {
-  id                String             @id @default(cuid())
-  email             String             @unique
-  displayName       String
+  id                      String                  @id @default(cuid())
+  email                   String                  @unique
+  displayName             String
   /// Short public intro shown on the profile. Empty when unset.
-  bio               String             @default("")
+  bio                     String                  @default("")
   /// Moderated public avatar URL (null = initials in clients).
-  avatarUrl         String?
+  avatarUrl               String?
   /// Zero or more of: explore | home | learn | bite
-  intents           String[]           @default([])
+  intents                 String[]                @default([])
   /// 1–2 ISO country codes the user feels at home with (e.g. ["kr","mx"]).
-  cultures          String[]           @default([])
-  createdAt         DateTime           @default(now())
-  stamps            Stamp[]
-  journal           JournalEntry[]
-  favorites         Favorite[]
-  collections       Collection[]
-  collectionFollows CollectionFollow[]
+  cultures                String[]                @default([])
+  createdAt               DateTime                @default(now())
+  stamps                  Stamp[]
+  journal                 JournalEntry[]
+  favorites               Favorite[]
+  collections             Collection[]
+  collectionFollows       CollectionFollow[]
   collectionContributions CollectionContributor[]
-  mediaAssets       MediaAsset[]
-  recommendations   Recommendation[]
-  placeRecommends   PlaceRecommend[]
+  mediaAssets             MediaAsset[]
+  recommendations         Recommendation[]
+  placeRecommends         PlaceRecommend[]
   /// People this user follows.
-  following         UserFollow[]       @relation("UserFollows")
+  following               UserFollow[]            @relation("UserFollows")
   /// People who follow this user.
-  followers         UserFollow[]       @relation("UserFollowedBy")
-  notifications     Notification[]     @relation("NotificationRecipient")
-  notificationsSent Notification[]     @relation("NotificationActor")
-  momentLikes       MomentLike[]
-  journalTags       JournalTag[]
-  momentComments     MomentComment[]     @relation("CommentAuthor")
-  commentReplyTos    MomentComment[]     @relation("CommentReplyTo")
-  momentCommentLikes MomentCommentLike[]
+  followers               UserFollow[]            @relation("UserFollowedBy")
+  notifications           Notification[]          @relation("NotificationRecipient")
+  notificationsSent       Notification[]          @relation("NotificationActor")
+  momentLikes             MomentLike[]
+  journalTags             JournalTag[]
+  momentComments          MomentComment[]         @relation("CommentAuthor")
+  commentReplyTos         MomentComment[]         @relation("CommentReplyTo")
+  momentCommentLikes      MomentCommentLike[]
+  hostedGatherings        Gathering[]             @relation("GatheringHost")
+  gatheringParticipations GatheringParticipant[]
 }
 
 /// One person's like on a moment. Counts are shared; each account has its own row.
@@ -98,22 +117,25 @@ model MomentLike {
 
 /// In-app notice for one person. `kind` is open so later events can be added.
 model Notification {
-  id           String      @id @default(cuid())
+  id           String         @id @default(cuid())
   userId       String
-  user         User        @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  user         User           @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
   actorId      String
-  actor        User        @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+  actor        User           @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
   /// follow | contributor | like | later kinds
   kind         String
   collectionId String?
-  collection   Collection? @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  collection   Collection?    @relation(fields: [collectionId], references: [id], onDelete: Cascade)
   /// Moment this notice is about, when the kind is a like.
   momentId     String?
   /// Comment or reply this notice should open.
   commentId    String?
   comment      MomentComment? @relation(fields: [commentId], references: [id], onDelete: SetNull)
+  /// Gathering this notice is about, when the kind is a gathering event.
+  gatheringId  String?
+  gathering    Gathering?     @relation(fields: [gatheringId], references: [id], onDelete: Cascade)
   readAt       DateTime?
-  createdAt    DateTime    @default(now())
+  createdAt    DateTime       @default(now())
 
   @@index([userId, createdAt])
   @@index([userId, readAt])
@@ -171,44 +193,46 @@ model Community {
   pois         Poi[]
   stamps       Stamp[]
   journal      JournalEntry[]
+  gatherings   Gathering[]
 
   @@index([name])
 }
 
 model Poi {
-  id          String                                @id @default(cuid())
+  id              String                                @id @default(cuid())
   /// Null when discovered via metro/cuisine sync outside an enclave.
-  communityId String?
-  community   Community?                            @relation(fields: [communityId], references: [id], onDelete: Cascade)
-  name        String
-  category    String
+  communityId     String?
+  community       Community?                            @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  name            String
+  category        String
   /// PostGIS point (WGS84). Queried via raw SQL / ST_* helpers.
-  location    Unsupported("geometry(Point, 4326)")?
-  address     String?
-  hours       String?
+  location        Unsupported("geometry(Point, 4326)")?
+  address         String?
+  hours           String?
   /// Yelp Fusion business id — used for upserts when syncing.
-  yelpId      String?                               @unique
-  rating      Float?
-  priceLevel  String?
-  imageUrl    String?
-  yelpUrl     String?
+  yelpId          String?                               @unique
+  rating          Float?
+  priceLevel      String?
+  imageUrl        String?
+  yelpUrl         String?
   /// 1–2 ethnicity ids for the restaurant itself (not the enclave).
   /// e.g. ["korean"], ["russian","ukrainian"]. Flags are mapped on clients.
-  ethnicities String[]                              @default([])
+  ethnicities     String[]                              @default([])
   /// USPS abbreviation parsed from the address ("NY").
-  state       String?
+  state           String?
   /// Controlled dish/meal tags derived at sync time (e.g. "jollof").
-  foodTags    String[]                              @default([])
+  foodTags        String[]                              @default([])
   /// Plain-text document for keyword search. fts/embedding live beside it.
-  searchText  String?
+  searchText      String?
   /// Postgres tsvector. Written in SQL, not via Prisma.
-  fts         Unsupported("tsvector")?
+  fts             Unsupported("tsvector")?
   /// pgvector embedding (512). Written in SQL, not via Prisma.
-  embedding   Unsupported("vector(512)")?
+  embedding       Unsupported("vector(512)")?
   dishes          Dish[]
   journal         JournalEntry[]
   routeStops      RouteStop[]
   placeRecommends PlaceRecommend[]
+  gatherings      Gathering[]
 
   @@index([communityId])
   @@index([name])
@@ -216,9 +240,9 @@ model Poi {
 }
 
 model Dish {
-  id          String  @id @default(cuid())
+  id          String                      @id @default(cuid())
   poiId       String
-  poi         Poi     @relation(fields: [poiId], references: [id], onDelete: Cascade)
+  poi         Poi                         @relation(fields: [poiId], references: [id], onDelete: Cascade)
   name        String
   description String?
   priceRange  String?
@@ -261,21 +285,21 @@ model Favorite {
 
 /// Named list of saved places/dishes (Yelp-style Collection).
 model Collection {
-  id          String               @id @default(cuid())
-  userId      String
-  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name        String
-  description String?
-  visibility  CollectionVisibility @default(private)
+  id            String                  @id @default(cuid())
+  userId        String
+  user          User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name          String
+  description   String?
+  visibility    CollectionVisibility    @default(private)
   /// Exactly one default "Saved" list per user (enforced in app).
-  isDefault   Boolean              @default(false)
+  isDefault     Boolean                 @default(false)
   /// Opaque share token — private lists are still open via slug.
-  shareSlug   String               @unique @default(cuid())
-  createdAt   DateTime             @default(now())
-  updatedAt   DateTime             @updatedAt
-  items       CollectionItem[]
-  followers   CollectionFollow[]
-  contributors CollectionContributor[]
+  shareSlug     String                  @unique @default(cuid())
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+  items         CollectionItem[]
+  followers     CollectionFollow[]
+  contributors  CollectionContributor[]
   notifications Notification[]
 
   @@index([userId])
@@ -361,23 +385,23 @@ model Recommendation {
 }
 
 model JournalEntry {
-  id          String     @id @default(cuid())
+  id          String                      @id @default(cuid())
   userId      String
-  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
   communityId String?
-  community   Community? @relation(fields: [communityId], references: [id], onDelete: SetNull)
+  community   Community?                  @relation(fields: [communityId], references: [id], onDelete: SetNull)
   poiId       String?
-  poi         Poi?       @relation(fields: [poiId], references: [id], onDelete: SetNull)
+  poi         Poi?                        @relation(fields: [poiId], references: [id], onDelete: SetNull)
   note        String
   /// First photo (convenience / legacy). Prefer photoUrls.
   photoUrl    String?
   /// Moderated public photo URLs (1–6).
-  photoUrls   String[]   @default([])
+  photoUrls   String[]                    @default([])
   /// Note plus place name and inherited food-tag labels.
   searchText  String?
   fts         Unsupported("tsvector")?
   embedding   Unsupported("vector(512)")?
-  createdAt   DateTime   @default(now())
+  createdAt   DateTime                    @default(now())
   /// Friends the author tagged, in the order they chose.
   tags        JournalTag[]
   comments    MomentComment[]
@@ -438,6 +462,56 @@ model JournalTag {
   @@id([journalId, userId])
   @@index([userId])
   @@index([journalId, position])
+}
+
+/// A hosted plan at a restaurant. Capacity counts the host plus people going.
+model Gathering {
+  id            String                 @id @default(cuid())
+  hostId        String
+  host          User                   @relation("GatheringHost", fields: [hostId], references: [id], onDelete: Cascade)
+  title         String
+  /// Invitation text. Empty when the host left it blank.
+  description   String                 @default("")
+  /// Moderated public cover URL. Null when the gathering has no cover.
+  coverPhotoUrl String?
+  /// Restaurant the plan is at. Null after that place is removed from the map.
+  poiId         String?
+  poi           Poi?                   @relation(fields: [poiId], references: [id], onDelete: SetNull)
+  /// Neighborhood of the restaurant at publish time. Null outside an enclave, or after that community is removed.
+  communityId   String?
+  community     Community?             @relation(fields: [communityId], references: [id], onDelete: SetNull)
+  startsAt      DateTime
+  endsAt        DateTime?
+  /// IANA timezone the host chose, e.g. "America/New_York".
+  timezone      String
+  /// Null means open. When set, it is the total number of people, including the host.
+  capacity      Int?
+  visibility    GatheringVisibility    @default(public)
+  status        GatheringStatus        @default(published)
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+  participants  GatheringParticipant[]
+  notifications Notification[]
+
+  @@index([hostId, startsAt])
+  @@index([poiId, startsAt])
+  @@index([communityId, startsAt])
+  @@index([status, visibility, startsAt])
+}
+
+/// One person on a gathering. The pair is unique. The host has a `going` row.
+model GatheringParticipant {
+  gatheringId String
+  gathering   Gathering                 @relation(fields: [gatheringId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  state       GatheringParticipantState
+  createdAt   DateTime                  @default(now())
+  updatedAt   DateTime                  @updatedAt
+
+  @@id([gatheringId, userId])
+  @@index([userId, state])
+  @@index([gatheringId, state])
 }
 
 model Route {
