@@ -4,6 +4,7 @@ import {
   commentBody,
   commentCounts,
   createComment,
+  deleteComment,
   likeComment,
   listComments,
   normalizeMomentId,
@@ -86,6 +87,30 @@ export async function createCommentHandler(
       parentId: result.parentId,
       comment: result.comment,
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** DELETE /comments/:id — the author removes their comment. Replies go with it. */
+export async function deleteCommentHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const userId = (req as AuthenticatedRequest).userId;
+    const commentId = normalizeMomentId(req.params.id);
+    if (!commentId) {
+      res.status(400).json({ error: "Comment not found" });
+      return;
+    }
+    const result = await deleteComment(userId, commentId);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }

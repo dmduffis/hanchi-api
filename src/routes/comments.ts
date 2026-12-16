@@ -3,6 +3,7 @@ import { Router } from "express";
 import {
   commentCountsHandler,
   createCommentHandler,
+  deleteCommentHandler,
   likeCommentHandler,
   listCommentsHandler,
   unlikeCommentHandler,
@@ -15,5 +16,6 @@ commentsRouter.use(requireAuth);
 commentsRouter.post("/counts", commentCountsHandler);
 commentsRouter.get("/", listCommentsHandler);
 commentsRouter.post("/", createCommentHandler);
+commentsRouter.delete("/:id", deleteCommentHandler);
 commentsRouter.post("/:id/like", likeCommentHandler);
 commentsRouter.delete("/:id/like", unlikeCommentHandler);

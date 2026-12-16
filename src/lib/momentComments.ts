@@ -221,6 +221,24 @@ export async function likeComment(
   return likeState(userId, commentId);
 }
 
+export async function deleteComment(
+  userId: string,
+  commentId: string,
+): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  const comment = await prisma.momentComment.findUnique({
+    where: { id: commentId },
+    select: { id: true, userId: true },
+  });
+  if (!comment) {
+    return { ok: false, status: 404, error: "Comment not found" };
+  }
+  if (comment.userId !== userId) {
+    return { ok: false, status: 403, error: "You can only delete your own comment." };
+  }
+  await prisma.momentComment.delete({ where: { id: commentId } });
+  return { ok: true };
+}
+
 export async function unlikeComment(
   userId: string,
   commentId: string,
