@@ -4,6 +4,7 @@ import {
   cancelGatheringForHost,
   createGatheringForHost,
   getGatheringForViewer,
+  inviteToGathering,
   joinGathering,
   leaveGathering,
   listGatheringsForViewer,
@@ -113,6 +114,31 @@ export async function createGatheringHandler(
       return;
     }
     res.status(201).json(created.gathering);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** POST /gatherings/:id/invite  { userId } */
+export async function inviteGatheringHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const id = gatheringIdOf(req);
+    if (!id) {
+      res.status(400).json({ error: "Gathering id is required" });
+      return;
+    }
+    const userId =
+      req.body && typeof req.body.userId === "string" ? req.body.userId : "";
+    const result = await inviteToGathering(
+      (req as AuthenticatedRequest).userId,
+      id,
+      userId,
+    );
+    sendMutation(res, result);
   } catch (err) {
     next(err);
   }

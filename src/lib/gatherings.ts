@@ -6,6 +6,7 @@ import {
 } from "@prisma/client";
 
 import { resolveApprovedMedia } from "../controllers/mediaController";
+import { createNotification } from "./notifications";
 import { prisma } from "./prisma";
 
 /** A gathering with no end time stays current for this long after it starts. */
@@ -68,6 +69,8 @@ export type GatheringDto = {
   /** People going. A list preview includes at most a few; goingCount is the full total. */
   going: GatheringPerson[];
   goingCount: number;
+  /** People the host invited who have not joined. Empty for everyone except the host. */
+  invited: GatheringPerson[];
   isHost: boolean;
   viewerParticipation: GatheringParticipantState | null;
   createdAt: string;
@@ -163,6 +166,7 @@ function mapGathering(
   row: GatheringRow,
   viewerId: string,
   participation: GatheringParticipantState | null,
+  invited: PersonRow[] = [],
 ): GatheringDto {
   const host = personPayload(row.host);
   const going = row.participants.map((participant) => personPayload(participant.user));
@@ -198,6 +202,7 @@ function mapGathering(
       : null,
     going: goingPeople,
     goingCount: row._count.participants,
+    invited: invited.map(personPayload),
     isHost: row.hostId === viewerId,
     viewerParticipation: participation,
     createdAt: row.createdAt.toISOString(),
@@ -325,7 +330,17 @@ export async function getGatheringForViewer(
   });
   const state = participation?.state ?? null;
   if (!canViewGathering(row, viewerId, state)) return null;
-  return mapGathering(row, viewerId, state);
+  const invited =
+    row.hostId === viewerId
+      ? (
+          await prisma.gatheringParticipant.findMany({
+            where: { gatheringId, state: "invited" },
+            orderBy: { createdAt: "asc" },
+            include: { user: { select: personSelect } },
+          })
+        ).map((participant) => participant.user)
+      : [];
+  return mapGathering(row, viewerId, state, invited);
 }
 
 export type CreateGatheringInput = {
@@ -640,6 +655,60 @@ export async function joinGathering(
   const joined = await getGatheringForViewer(viewerId, gatheringId);
   if (!joined) return fail(500, "Could not join gathering");
   return { ok: true, gathering: joined };
+}
+
+/** Host asks someone on Hanchi to come. Already going stays going. */
+export async function inviteToGathering(
+  hostId: string,
+  gatheringId: string,
+  userId: string,
+): Promise<GatheringMutation> {
+  const inviteeId = userId.trim();
+  if (!inviteeId) return fail(400, "Choose someone to invite");
+  if (inviteeId === hostId) return fail(400, "You’re already hosting");
+
+  const result = await prisma.$transaction(async (tx) => {
+    const gathering = await lockGathering(tx, gatheringId);
+    if (!gathering) return fail(404, "Gathering not found");
+    if (gathering.hostId !== hostId) return fail(404, "Gathering not found");
+    if (gathering.status !== "published") {
+      return fail(409, "This gathering was cancelled");
+    }
+    if (!isGatheringCurrent(gathering)) {
+      return fail(409, "This gathering has already happened");
+    }
+
+    const person = await tx.user.findUnique({
+      where: { id: inviteeId },
+      select: { id: true },
+    });
+    if (!person) return fail(404, "That person isn’t on Hanchi");
+
+    const membership = await tx.gatheringParticipant.findUnique({
+      where: { gatheringId_userId: { gatheringId, userId: inviteeId } },
+    });
+    if (membership?.state === "going") return { ok: true as const };
+
+    await tx.gatheringParticipant.upsert({
+      where: { gatheringId_userId: { gatheringId, userId: inviteeId } },
+      create: { gatheringId, userId: inviteeId, state: "invited" },
+      update: { state: "invited" },
+    });
+    return { ok: true as const, invited: true as const };
+  });
+
+  if (!result.ok) return result;
+  if ("invited" in result) {
+    await createNotification({
+      userId: inviteeId,
+      actorId: hostId,
+      kind: "gathering_invite",
+      gatheringId,
+    });
+  }
+  const gathering = await getGatheringForViewer(hostId, gatheringId);
+  if (!gathering) return fail(500, "Could not invite them");
+  return { ok: true, gathering };
 }
 
 /** Leave, or confirm you are already not going. The host cancels instead of leaving. */

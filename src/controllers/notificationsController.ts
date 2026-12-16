@@ -68,6 +68,9 @@ export async function listNotificationsHandler(
           collection: {
             select: { id: true, name: true },
           },
+          gathering: {
+            select: { id: true, title: true },
+          },
         },
       }),
       prisma.notification.count({
@@ -110,6 +113,9 @@ export async function listNotificationsHandler(
           row.momentId && momentKinds.has(row.kind)
             ? (moments[row.momentId]?.photoUrl ?? null)
             : null,
+        gathering: row.gathering
+          ? { id: row.gathering.id, title: row.gathering.title }
+          : null,
       })),
     });
   } catch (err) {
