@@ -84,6 +84,7 @@ export function commentBody(raw: unknown): string | null {
 export type CommentPreview = {
   authorName: string;
   body: string;
+  culture: string | null;
 };
 
 export async function commentCounts(momentIds: string[]): Promise<{
@@ -102,12 +103,18 @@ export async function commentCounts(momentIds: string[]): Promise<{
       _count: { _all: true },
     }),
     prisma.$queryRaw<
-      Array<{ momentId: string; body: string; displayName: string }>
+      Array<{
+        momentId: string;
+        body: string;
+        displayName: string;
+        culture: string | null;
+      }>
     >(Prisma.sql`
       SELECT DISTINCT ON (c."momentId")
         c."momentId" AS "momentId",
         c."body" AS "body",
-        u."displayName" AS "displayName"
+        u."displayName" AS "displayName",
+        u."cultures"[1] AS "culture"
       FROM "MomentComment" c
       JOIN "User" u ON u."id" = c."userId"
       WHERE c."momentId" IN (${Prisma.join(ids)})
@@ -119,6 +126,7 @@ export async function commentCounts(momentIds: string[]): Promise<{
     latest[row.momentId] = {
       authorName: row.displayName.trim() || "Someone",
       body: row.body,
+      culture: row.culture,
     };
   }
   return { counts, latest };
