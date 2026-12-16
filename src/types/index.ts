@@ -149,6 +149,34 @@ export interface UpdateJournalBody {
   taggedUserIds?: string[] | null;
 }
 
+export interface CreateGatheringBody {
+  title?: string;
+  description?: string | null;
+  poiId?: string | null;
+  startsAt?: string;
+  endsAt?: string | null;
+  timezone?: string;
+  /** Omit or null for an open gathering. Otherwise the total number of people, including the host. */
+  capacity?: number | null;
+  visibility?: "public" | "invite_only";
+  /** Approved /media id with purpose gathering. */
+  mediaId?: string | null;
+}
+
+/** Partial update. Omit a field to leave it. Null opens capacity, clears the end time, or removes the cover. */
+export interface UpdateGatheringBody {
+  title?: string;
+  description?: string | null;
+  poiId?: string | null;
+  startsAt?: string;
+  endsAt?: string | null;
+  timezone?: string;
+  capacity?: number | null;
+  visibility?: "public" | "invite_only";
+  /** Null clears the cover. */
+  mediaId?: string | null;
+}
+
 export interface ApiError {
   error: string;
 }
