@@ -98,6 +98,10 @@ export async function listNotificationsHandler(
           ? { id: row.collection.id, name: row.collection.name }
           : null,
         momentId: row.momentId ?? null,
+        commentId:
+          row.kind === "comment" || row.kind === "reply"
+            ? (row.commentId ?? null)
+            : null,
         momentAuthorId:
           row.momentId && momentKinds.has(row.kind)
             ? (moments[row.momentId]?.authorId ?? null)

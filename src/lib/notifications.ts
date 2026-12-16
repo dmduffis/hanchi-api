@@ -10,6 +10,7 @@ export async function createNotification(input: {
   kind: string;
   collectionId?: string | null;
   momentId?: string | null;
+  commentId?: string | null;
 }): Promise<void> {
   if (!input.userId || !input.actorId || input.userId === input.actorId) return;
   await prisma.notification.create({
@@ -19,6 +20,7 @@ export async function createNotification(input: {
       kind: input.kind,
       collectionId: input.collectionId ?? null,
       momentId: input.momentId ?? null,
+      commentId: input.commentId ?? null,
     },
   });
 }
