@@ -4,6 +4,7 @@ import {
   cancelGatheringHandler,
   createGatheringHandler,
   getGatheringHandler,
+  inviteGatheringHandler,
   joinGatheringHandler,
   leaveGatheringHandler,
   listGatheringsHandler,
@@ -17,6 +18,7 @@ gatheringsRouter.use(requireAuth);
 
 gatheringsRouter.get("/", listGatheringsHandler);
 gatheringsRouter.post("/", createGatheringHandler);
+gatheringsRouter.post("/:id/invite", inviteGatheringHandler);
 gatheringsRouter.post("/:id/join", joinGatheringHandler);
 gatheringsRouter.post("/:id/leave", leaveGatheringHandler);
 gatheringsRouter.post("/:id/cancel", cancelGatheringHandler);
