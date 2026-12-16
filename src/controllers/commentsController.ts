@@ -24,8 +24,8 @@ export async function commentCountsHandler(
     const momentIds = normalizeMomentIds(
       (req.body as { momentIds?: unknown } | undefined)?.momentIds,
     );
-    const counts = await commentCounts(momentIds);
-    res.json({ counts });
+    const { counts, latest } = await commentCounts(momentIds);
+    res.json({ counts, latest });
   } catch (err) {
     next(err);
   }

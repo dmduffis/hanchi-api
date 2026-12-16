@@ -1,3 +1,5 @@
+import { Prisma } from "@prisma/client";
+
 import { prisma } from "./prisma";
 import { normalizeMomentId, normalizeMomentIds } from "./momentLikes";
 
@@ -79,20 +81,47 @@ export function commentBody(raw: unknown): string | null {
   return body;
 }
 
-export async function commentCounts(
-  momentIds: string[],
-): Promise<Record<string, number>> {
+export type CommentPreview = {
+  authorName: string;
+  body: string;
+};
+
+export async function commentCounts(momentIds: string[]): Promise<{
+  counts: Record<string, number>;
+  latest: Record<string, CommentPreview>;
+}> {
   const ids = normalizeMomentIds(momentIds);
   const counts: Record<string, number> = {};
+  const latest: Record<string, CommentPreview> = {};
   for (const id of ids) counts[id] = 0;
-  if (ids.length === 0) return counts;
-  const rows = await prisma.momentComment.groupBy({
-    by: ["momentId"],
-    where: { momentId: { in: ids } },
-    _count: { _all: true },
-  });
+  if (ids.length === 0) return { counts, latest };
+  const [rows, newest] = await Promise.all([
+    prisma.momentComment.groupBy({
+      by: ["momentId"],
+      where: { momentId: { in: ids } },
+      _count: { _all: true },
+    }),
+    prisma.$queryRaw<
+      Array<{ momentId: string; body: string; displayName: string }>
+    >(Prisma.sql`
+      SELECT DISTINCT ON (c."momentId")
+        c."momentId" AS "momentId",
+        c."body" AS "body",
+        u."displayName" AS "displayName"
+      FROM "MomentComment" c
+      JOIN "User" u ON u."id" = c."userId"
+      WHERE c."momentId" IN (${Prisma.join(ids)})
+      ORDER BY c."momentId", c."createdAt" DESC
+    `),
+  ]);
   for (const row of rows) counts[row.momentId] = row._count._all;
-  return counts;
+  for (const row of newest) {
+    latest[row.momentId] = {
+      authorName: row.displayName.trim() || "Someone",
+      body: row.body,
+    };
+  }
+  return { counts, latest };
 }
 
 export async function listComments(
