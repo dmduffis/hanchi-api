@@ -563,7 +563,7 @@ export async function deleteJournalHandler(
     await Promise.all([
       deleteMomentLikes(id),
       prisma.notification.deleteMany({
-        where: { kind: { in: ["tag", "mention"] }, momentId: id },
+        where: { kind: { in: ["tag", "mention", "comment"] }, momentId: id },
       }),
     ]).catch((likeErr) => {
       console.error("[journal] like cleanup failed:", likeErr);

@@ -75,7 +75,7 @@ export async function listNotificationsHandler(
 
     const photos = await likeMomentPhotos(
       rows
-        .filter((row) => row.kind === "like" && row.momentId)
+        .filter((row) => (row.kind === "like" || row.kind === "comment") && row.momentId)
         .map((row) => row.momentId as string),
     );
 
@@ -96,7 +96,7 @@ export async function listNotificationsHandler(
           : null,
         momentId: row.momentId ?? null,
         momentPhotoUrl:
-          row.kind === "like" && row.momentId
+          (row.kind === "like" || row.kind === "comment") && row.momentId
             ? (photos[row.momentId] ?? null)
             : null,
       })),
