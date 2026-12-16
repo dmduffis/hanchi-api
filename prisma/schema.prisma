@@ -77,6 +77,9 @@ model User {
   notificationsSent Notification[]     @relation("NotificationActor")
   momentLikes       MomentLike[]
   journalTags       JournalTag[]
+  momentComments     MomentComment[]     @relation("CommentAuthor")
+  commentReplyTos    MomentComment[]     @relation("CommentReplyTo")
+  momentCommentLikes MomentCommentLike[]
 }
 
 /// One person's like on a moment. Counts are shared; each account has its own row.
@@ -373,11 +376,48 @@ model JournalEntry {
   createdAt   DateTime   @default(now())
   /// Friends the author tagged, in the order they chose.
   tags        JournalTag[]
+  comments    MomentComment[]
 
   @@index([userId])
   @@index([communityId])
   @@index([poiId])
   @@index([createdAt])
+}
+
+/// A comment on a moment post. Replies point at a top-level comment, never at another reply.
+model MomentComment {
+  id            String              @id @default(cuid())
+  momentId      String
+  moment        JournalEntry        @relation(fields: [momentId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User                @relation("CommentAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  body          String
+  /// Top-level comment this replies to. Null on a comment on the post.
+  parentId      String?
+  parent        MomentComment?      @relation("CommentThread", fields: [parentId], references: [id], onDelete: Cascade)
+  replies       MomentComment[]     @relation("CommentThread")
+  /// Person named when this answers a reply. The thread still hangs off parentId.
+  replyToUserId String?
+  replyToUser   User?               @relation("CommentReplyTo", fields: [replyToUserId], references: [id], onDelete: SetNull)
+  likes         MomentCommentLike[]
+  createdAt     DateTime            @default(now())
+
+  @@index([momentId, createdAt])
+  @@index([parentId])
+  @@index([userId])
+}
+
+/// One person's like on a comment.
+model MomentCommentLike {
+  id        String        @id @default(cuid())
+  commentId String
+  comment   MomentComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+
+  @@unique([userId, commentId])
+  @@index([commentId])
 }
 
 /// A friend tagged on a moment. The author follows them when the tag is saved.
