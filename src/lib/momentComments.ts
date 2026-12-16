@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 
+import { createNotification } from "./notifications";
 import { prisma } from "./prisma";
 import { normalizeMomentId, normalizeMomentIds } from "./momentLikes";
 
@@ -185,7 +186,7 @@ export async function createComment(
 > {
   const moment = await prisma.journalEntry.findUnique({
     where: { id: momentId },
-    select: { id: true },
+    select: { id: true, userId: true },
   });
   if (!moment) {
     return { ok: false, status: 404, error: "That post is no longer available." };
@@ -215,6 +216,15 @@ export async function createComment(
     },
     include: { ...commentInclude, likes: likesFor(userId) },
   });
+
+  if (moment.userId !== userId) {
+    await createNotification({
+      userId: moment.userId,
+      actorId: userId,
+      kind: "comment",
+      momentId,
+    });
+  }
 
   return { ok: true, parentId: rootId, comment: toReply(created) };
 }
@@ -298,7 +308,7 @@ export async function deleteComment(
 ): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
   const comment = await prisma.momentComment.findUnique({
     where: { id: commentId },
-    select: { id: true, userId: true },
+    select: { id: true, userId: true, momentId: true },
   });
   if (!comment) {
     return { ok: false, status: 404, error: "Comment not found" };
@@ -307,6 +317,14 @@ export async function deleteComment(
     return { ok: false, status: 403, error: "You can only delete your own comment." };
   }
   await prisma.momentComment.delete({ where: { id: commentId } });
+  const remaining = await prisma.momentComment.count({
+    where: { momentId: comment.momentId, userId },
+  });
+  if (remaining === 0) {
+    await prisma.notification.deleteMany({
+      where: { actorId: userId, kind: "comment", momentId: comment.momentId },
+    });
+  }
   return { ok: true };
 }
 
