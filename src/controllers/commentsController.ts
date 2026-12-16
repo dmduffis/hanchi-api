@@ -4,10 +4,12 @@ import {
   commentBody,
   commentCounts,
   createComment,
+  deleteComment,
   likeComment,
   listComments,
   normalizeMomentId,
   unlikeComment,
+  updateComment,
 } from "../lib/momentComments";
 import { normalizeMomentIds } from "../lib/momentLikes";
 import type { AuthenticatedRequest } from "../middleware/auth";
@@ -86,6 +88,59 @@ export async function createCommentHandler(
       parentId: result.parentId,
       comment: result.comment,
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** PATCH /comments/:id — the author edits their comment within a few minutes. */
+export async function updateCommentHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const userId = (req as AuthenticatedRequest).userId;
+    const commentId = normalizeMomentId(req.params.id);
+    const text = commentBody((req.body as { body?: unknown } | undefined)?.body);
+    if (!commentId) {
+      res.status(400).json({ error: "Comment not found" });
+      return;
+    }
+    if (!text) {
+      res.status(400).json({ error: "Write a comment" });
+      return;
+    }
+    const result = await updateComment(userId, commentId, text);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ comment: result.comment });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** DELETE /comments/:id — the author removes their comment. Replies go with it. */
+export async function deleteCommentHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const userId = (req as AuthenticatedRequest).userId;
+    const commentId = normalizeMomentId(req.params.id);
+    if (!commentId) {
+      res.status(400).json({ error: "Comment not found" });
+      return;
+    }
+    const result = await deleteComment(userId, commentId);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }
