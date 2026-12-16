@@ -2,6 +2,7 @@ import { prisma } from "./prisma";
 import { normalizeMomentId, normalizeMomentIds } from "./momentLikes";
 
 const BODY_MAX = 400;
+const EDIT_WINDOW_MS = 5 * 60 * 1000;
 
 export type CommentAuthor = {
   id: string;
@@ -219,6 +220,39 @@ export async function likeComment(
     if (code !== "P2002") throw err;
   }
   return likeState(userId, commentId);
+}
+
+export async function updateComment(
+  userId: string,
+  commentId: string,
+  body: string,
+): Promise<
+  | { ok: true; comment: CommentReply }
+  | { ok: false; status: number; error: string }
+> {
+  const comment = await prisma.momentComment.findUnique({
+    where: { id: commentId },
+    select: { id: true, userId: true, createdAt: true },
+  });
+  if (!comment) {
+    return { ok: false, status: 404, error: "Comment not found" };
+  }
+  if (comment.userId !== userId) {
+    return { ok: false, status: 403, error: "You can only edit your own comment." };
+  }
+  if (Date.now() - comment.createdAt.getTime() > EDIT_WINDOW_MS) {
+    return {
+      ok: false,
+      status: 403,
+      error: "Comments can only be edited for a few minutes.",
+    };
+  }
+  const updated = await prisma.momentComment.update({
+    where: { id: commentId },
+    data: { body },
+    include: { ...commentInclude, likes: likesFor(userId) },
+  });
+  return { ok: true, comment: toReply(updated) };
 }
 
 export async function deleteComment(

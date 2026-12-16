@@ -7,6 +7,7 @@ import {
   likeCommentHandler,
   listCommentsHandler,
   unlikeCommentHandler,
+  updateCommentHandler,
 } from "../controllers/commentsController";
 import { requireAuth } from "../middleware/auth";
 
@@ -16,6 +17,7 @@ commentsRouter.use(requireAuth);
 commentsRouter.post("/counts", commentCountsHandler);
 commentsRouter.get("/", listCommentsHandler);
 commentsRouter.post("/", createCommentHandler);
+commentsRouter.patch("/:id", updateCommentHandler);
 commentsRouter.delete("/:id", deleteCommentHandler);
 commentsRouter.post("/:id/like", likeCommentHandler);
 commentsRouter.delete("/:id/like", unlikeCommentHandler);
