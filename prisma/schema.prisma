@@ -109,11 +109,15 @@ model Notification {
   collection   Collection? @relation(fields: [collectionId], references: [id], onDelete: Cascade)
   /// Moment this notice is about, when the kind is a like.
   momentId     String?
+  /// Comment or reply this notice should open.
+  commentId    String?
+  comment      MomentComment? @relation(fields: [commentId], references: [id], onDelete: SetNull)
   readAt       DateTime?
   createdAt    DateTime    @default(now())
 
   @@index([userId, createdAt])
   @@index([userId, readAt])
+  @@index([commentId])
 }
 
 /// One person following another. Public and one-way.
@@ -400,6 +404,7 @@ model MomentComment {
   replyToUserId String?
   replyToUser   User?               @relation("CommentReplyTo", fields: [replyToUserId], references: [id], onDelete: SetNull)
   likes         MomentCommentLike[]
+  notices       Notification[]
   createdAt     DateTime            @default(now())
 
   @@index([momentId, createdAt])

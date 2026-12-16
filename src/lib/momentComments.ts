@@ -238,6 +238,7 @@ export async function createComment(
         actorId: userId,
         kind: notice.kind,
         momentId,
+        commentId: created.id,
       }),
     ),
   );
