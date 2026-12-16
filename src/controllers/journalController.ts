@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import type { AuthenticatedRequest } from "../middleware/auth";
 import type { CreateJournalBody } from "../types";
@@ -120,6 +121,95 @@ function mapJournalEntry(entry: JournalWithPlace) {
       avatarUrl: tag.user.avatarUrl ?? null,
     })),
   };
+}
+
+type PlacePoint = { latitude: number; longitude: number };
+
+function finitePoint(
+  latitude: number | string | null,
+  longitude: number | string | null,
+): PlacePoint | null {
+  const lat = Number(latitude);
+  const lng = Number(longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { latitude: lat, longitude: lng };
+}
+
+/** Restaurant pin when the post has one, otherwise the neighborhood center. */
+async function coordinatesByPlace(entries: JournalWithPlace[]): Promise<{
+  pois: Map<string, PlacePoint>;
+  communities: Map<string, PlacePoint>;
+}> {
+  const poiIds = [
+    ...new Set(entries.map((entry) => entry.poiId).filter((id) => id != null)),
+  ];
+  const communityIds = [
+    ...new Set(
+      entries.map((entry) => entry.communityId).filter((id) => id != null),
+    ),
+  ];
+  const pois = new Map<string, PlacePoint>();
+  const communities = new Map<string, PlacePoint>();
+
+  if (poiIds.length > 0) {
+    const rows = await prisma.$queryRaw<
+      { id: string; latitude: number | null; longitude: number | null }[]
+    >`
+      SELECT id,
+        ST_Y(location)::float8 AS latitude,
+        ST_X(location)::float8 AS longitude
+      FROM "Poi"
+      WHERE id IN (${Prisma.join(poiIds)})
+        AND location IS NOT NULL
+    `;
+    for (const row of rows) {
+      const point = finitePoint(row.latitude, row.longitude);
+      if (point) pois.set(row.id, point);
+    }
+  }
+
+  if (communityIds.length > 0) {
+    const rows = await prisma.$queryRaw<
+      { id: string; latitude: number | null; longitude: number | null }[]
+    >`
+      SELECT id,
+        ST_Y(ST_Centroid(boundary))::float8 AS latitude,
+        ST_X(ST_Centroid(boundary))::float8 AS longitude
+      FROM "Community"
+      WHERE id IN (${Prisma.join(communityIds)})
+        AND boundary IS NOT NULL
+    `;
+    for (const row of rows) {
+      const point = finitePoint(row.latitude, row.longitude);
+      if (point) communities.set(row.id, point);
+    }
+  }
+
+  return { pois, communities };
+}
+
+function pointForEntry(
+  entry: JournalWithPlace,
+  points: { pois: Map<string, PlacePoint>; communities: Map<string, PlacePoint> },
+): PlacePoint | null {
+  if (entry.poiId) {
+    const restaurant = points.pois.get(entry.poiId);
+    if (restaurant) return restaurant;
+  }
+  if (entry.communityId) return points.communities.get(entry.communityId) ?? null;
+  return null;
+}
+
+async function journalResponses(entries: JournalWithPlace[]) {
+  const points = await coordinatesByPlace(entries);
+  return entries.map((entry) => {
+    const point = pointForEntry(entry, points);
+    return {
+      ...mapJournalEntry(entry),
+      latitude: point?.latitude ?? null,
+      longitude: point?.longitude ?? null,
+    };
+  });
 }
 
 type TaggedIds =
@@ -368,7 +458,8 @@ export async function createJournalHandler(
       console.error("[journal] mention notify failed:", noticeErr);
     }
 
-    res.status(201).json(mapJournalEntry(entry));
+    const [created] = await journalResponses([entry]);
+    res.status(201).json(created);
   } catch (err) {
     next(err);
   }
@@ -396,7 +487,7 @@ export async function listUserJournalHandler(
       include: journalInclude,
     });
 
-    res.json(entries.map(mapJournalEntry));
+    res.json(await journalResponses(entries));
   } catch (err) {
     next(err);
   }
@@ -446,7 +537,7 @@ export async function listPoiJournalHandler(
       take: placeJournalLimit(req.query.limit),
       include: journalInclude,
     });
-    res.json(entries.map(mapJournalEntry));
+    res.json(await journalResponses(entries));
   } catch (err) {
     next(err);
   }
@@ -481,7 +572,7 @@ export async function listCommunityJournalHandler(
       take: placeJournalLimit(req.query.limit),
       include: journalInclude,
     });
-    res.json(entries.map(mapJournalEntry));
+    res.json(await journalResponses(entries));
   } catch (err) {
     next(err);
   }
@@ -511,9 +602,10 @@ export async function listJournalFeedHandler(
       entries.sort(
         (a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0),
       );
+      const mapped = await journalResponses(entries);
       res.json(
-        entries.map((entry) => ({
-          ...mapJournalEntry(entry),
+        mapped.map((entry) => ({
+          ...entry,
           searchScore: scoreById.get(entry.id) ?? 0,
         })),
       );
@@ -525,7 +617,7 @@ export async function listJournalFeedHandler(
       take: limit,
       include: journalInclude,
     });
-    res.json(entries.map(mapJournalEntry));
+    res.json(await journalResponses(entries));
   } catch (err) {
     next(err);
   }
@@ -748,7 +840,8 @@ export async function updateJournalHandler(
       }
     }
 
-    res.json(mapJournalEntry(entry));
+    const [updated] = await journalResponses([entry]);
+    res.json(updated);
   } catch (err) {
     next(err);
   }
