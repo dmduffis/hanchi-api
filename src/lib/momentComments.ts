@@ -118,7 +118,9 @@ export async function commentCounts(momentIds: string[]): Promise<{
         u."cultures"[1] AS "culture"
       FROM "MomentComment" c
       JOIN "User" u ON u."id" = c."userId"
+      JOIN "JournalEntry" j ON j."id" = c."momentId"
       WHERE c."momentId" IN (${Prisma.join(ids)})
+        AND c."userId" <> j."userId"
       ORDER BY c."momentId", c."createdAt" DESC
     `),
   ]);
