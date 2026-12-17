@@ -1,0 +1,474 @@
+import type { NextFunction, Request, Response } from "express";
+import { Prisma, type Dish } from "@prisma/client";
+import { prisma } from "../lib/prisma";
+import type { AuthenticatedRequest } from "../middleware/auth";
+import { dishNameKey, dishNamesNear } from "../lib/dishName";
+
+const NAME_MAX = 80;
+const CATEGORY_MAX = 40;
+const NOTE_MAX = 160;
+const MOMENT_LIMIT = 30;
+const PEOPLE_LIMIT = 8;
+
+function trimmed(value: unknown, max: number): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  if (!text) return null;
+  return text.slice(0, max);
+}
+
+function mapDish(
+  dish: Dish,
+  extras?: {
+    recommendationCount?: number;
+    poiName?: string;
+    communityId?: string | null;
+    ethnicities?: string[];
+  },
+) {
+  return {
+    id: dish.id,
+    poiId: dish.poiId,
+    name: dish.name,
+    description: dish.note ?? dish.description,
+    priceRange: dish.priceRange,
+    imageUrl: dish.imageUrl,
+    category: dish.category,
+    note: dish.note,
+    lastReportedAt: dish.lastReportedAt?.toISOString() ?? null,
+    recommendationCount: extras?.recommendationCount ?? 0,
+    ...(extras?.poiName != null ? { poiName: extras.poiName } : {}),
+    ...(extras && "communityId" in extras
+      ? { communityId: extras.communityId ?? null }
+      : {}),
+    ...(extras?.ethnicities ? { ethnicities: extras.ethnicities } : {}),
+  };
+}
+
+async function recommendationCounts(dishIds: string[]): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  if (dishIds.length === 0) return counts;
+  const rows = await prisma.dishRecommend.groupBy({
+    by: ["dishId"],
+    where: { dishId: { in: dishIds } },
+    _count: { _all: true },
+  });
+  for (const row of rows) counts.set(row.dishId, row._count._all);
+  return counts;
+}
+
+async function recommendSummary(dishId: string, viewerId: string) {
+  const [total, mine, people] = await Promise.all([
+    prisma.dishRecommend.count({ where: { dishId } }),
+    prisma.dishRecommend.findUnique({
+      where: { userId_dishId: { userId: viewerId, dishId } },
+      select: { userId: true },
+    }),
+    prisma.dishRecommend.findMany({
+      where: { dishId },
+      orderBy: { createdAt: "desc" },
+      take: PEOPLE_LIMIT,
+      select: {
+        user: { select: { id: true, displayName: true, avatarUrl: true } },
+      },
+    }),
+  ]);
+  return {
+    total,
+    mine: mine != null,
+    people: people.map((row) => ({
+      id: row.user.id,
+      displayName: row.user.displayName,
+      avatarUrl: row.user.avatarUrl,
+    })),
+  };
+}
+
+async function poiOrMissing(id: string) {
+  return prisma.poi.findUnique({
+    where: { id },
+    select: { id: true },
+  });
+}
+
+/** GET /pois/:poiId/dishes?q= */
+export async function listRestaurantDishesHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const poiId = req.params.id;
+    if (!poiId || Array.isArray(poiId)) {
+      res.status(400).json({ error: "Restaurant id is required" });
+      return;
+    }
+    const poi = await poiOrMissing(poiId);
+    if (!poi) {
+      res.status(404).json({ error: "POI not found" });
+      return;
+    }
+
+    const query = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    const queryKey = query ? dishNameKey(query) : "";
+    const dishes = await prisma.dish.findMany({ where: { poiId } });
+    const matched = query
+      ? dishes.filter((dish) => {
+          if (queryKey && (dish.nameKey.includes(queryKey) || queryKey.includes(dish.nameKey))) {
+            return true;
+          }
+          return dish.name.toLowerCase().includes(query.toLowerCase());
+        })
+      : dishes;
+    const counts = await recommendationCounts(matched.map((dish) => dish.id));
+    matched.sort((a, b) => {
+      const byCount = (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0);
+      if (byCount !== 0) return byCount;
+      const aTime = a.lastReportedAt?.getTime() ?? 0;
+      const bTime = b.lastReportedAt?.getTime() ?? 0;
+      if (bTime !== aTime) return bTime - aTime;
+      return a.name.localeCompare(b.name);
+    });
+    res.json(matched.map((dish) => mapDish(dish, { recommendationCount: counts.get(dish.id) ?? 0 })));
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** POST /pois/:poiId/dishes */
+export async function createRestaurantDishHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const poiId = req.params.id;
+    const userId = (req as AuthenticatedRequest).userId;
+    if (!poiId || Array.isArray(poiId)) {
+      res.status(400).json({ error: "Restaurant id is required" });
+      return;
+    }
+    const poi = await poiOrMissing(poiId);
+    if (!poi) {
+      res.status(404).json({ error: "POI not found" });
+      return;
+    }
+
+    const body = req.body as {
+      name?: unknown;
+      category?: unknown;
+      note?: unknown;
+      confirm?: unknown;
+    };
+    const name = trimmed(body.name, NAME_MAX);
+    if (!name) {
+      res.status(400).json({ error: "Dish name is required" });
+      return;
+    }
+    const nameKey = dishNameKey(name);
+    if (!nameKey) {
+      res.status(400).json({ error: "Dish name is required" });
+      return;
+    }
+    const category = trimmed(body.category, CATEGORY_MAX);
+    const note = trimmed(body.note, NOTE_MAX);
+    const confirm = body.confirm === true;
+
+    const existing = await prisma.dish.findMany({
+      where: { poiId },
+      select: { id: true, name: true, nameKey: true },
+    });
+    const exact = existing.find((dish) => dish.nameKey === nameKey);
+    if (exact) {
+      const dish = await prisma.dish.findUniqueOrThrow({ where: { id: exact.id } });
+      const counts = await recommendationCounts([dish.id]);
+      res.json({
+        created: false,
+        dish: mapDish(dish, { recommendationCount: counts.get(dish.id) ?? 0 }),
+        candidates: [mapDish(dish, { recommendationCount: counts.get(dish.id) ?? 0 })],
+      });
+      return;
+    }
+
+    const near = existing.filter((dish) => dishNamesNear(nameKey, dish.nameKey));
+    if (!confirm && near.length > 0) {
+      const rows = await prisma.dish.findMany({
+        where: { id: { in: near.map((dish) => dish.id) } },
+      });
+      const counts = await recommendationCounts(rows.map((dish) => dish.id));
+      res.json({
+        created: false,
+        candidates: rows.map((dish) =>
+          mapDish(dish, { recommendationCount: counts.get(dish.id) ?? 0 }),
+        ),
+      });
+      return;
+    }
+
+    try {
+      const created = await prisma.dish.create({
+        data: {
+          poiId,
+          name,
+          nameKey,
+          category,
+          note,
+          description: note,
+          contributorId: userId,
+          lastReportedAt: new Date(),
+        },
+      });
+      res.status(201).json({
+        created: true,
+        dish: mapDish(created, { recommendationCount: 0 }),
+      });
+    } catch (err) {
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === "P2002"
+      ) {
+        const dish = await prisma.dish.findUnique({
+          where: { poiId_nameKey: { poiId, nameKey } },
+        });
+        if (dish) {
+          const counts = await recommendationCounts([dish.id]);
+          const mapped = mapDish(dish, {
+            recommendationCount: counts.get(dish.id) ?? 0,
+          });
+          res.json({ created: false, dish: mapped, candidates: [mapped] });
+          return;
+        }
+      }
+      throw err;
+    }
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** GET /dishes/:id */
+export async function getDishHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const id = req.params.id;
+    const viewerId = (req as AuthenticatedRequest).userId;
+    if (!id || Array.isArray(id)) {
+      res.status(400).json({ error: "Dish id is required" });
+      return;
+    }
+    const dish = await prisma.dish.findUnique({
+      where: { id },
+      include: {
+        poi: {
+          select: {
+            id: true,
+            name: true,
+            address: true,
+            imageUrl: true,
+            communityId: true,
+            ethnicities: true,
+          },
+        },
+      },
+    });
+    if (!dish) {
+      res.status(404).json({ error: "Dish not found" });
+      return;
+    }
+
+    const [summary, links] = await Promise.all([
+      recommendSummary(dish.id, viewerId),
+      prisma.journalDish.findMany({
+        where: { dishId: dish.id },
+        orderBy: { journal: { createdAt: "desc" } },
+        take: MOMENT_LIMIT,
+        select: {
+          journal: {
+            select: {
+              id: true,
+              note: true,
+              createdAt: true,
+              photoUrl: true,
+              photoUrls: true,
+              userId: true,
+              user: {
+                select: {
+                  id: true,
+                  displayName: true,
+                  avatarUrl: true,
+                  cultures: true,
+                },
+              },
+            },
+          },
+        },
+      }),
+    ]);
+
+    const ethnicities = Array.isArray(dish.poi.ethnicities)
+      ? dish.poi.ethnicities.slice(0, 2)
+      : [];
+    res.json({
+      ...mapDish(dish, {
+        recommendationCount: summary.total,
+        poiName: dish.poi.name,
+        communityId: dish.poi.communityId,
+        ethnicities,
+      }),
+      restaurant: {
+        id: dish.poi.id,
+        name: dish.poi.name,
+        address: dish.poi.address,
+        imageUrl: dish.poi.imageUrl,
+        communityId: dish.poi.communityId,
+        ethnicities,
+      },
+      recommends: summary,
+      moments: links.map(({ journal }) => ({
+        id: journal.id,
+        note: journal.note,
+        createdAt: journal.createdAt.toISOString(),
+        photoUrl: journal.photoUrl,
+        photoUrls: journal.photoUrls,
+        userId: journal.userId,
+        author: {
+          id: journal.user.id,
+          displayName: journal.user.displayName,
+          avatarUrl: journal.user.avatarUrl,
+          cultures: journal.user.cultures ?? [],
+        },
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function setRecommendation(dishId: string, userId: string, active: boolean) {
+  const dish = await prisma.dish.findUnique({ where: { id: dishId }, select: { id: true } });
+  if (!dish) return null;
+  if (active) {
+    await prisma.dishRecommend.upsert({
+      where: { userId_dishId: { userId, dishId } },
+      create: { userId, dishId },
+      update: {},
+    });
+  } else {
+    await prisma.dishRecommend.deleteMany({ where: { userId, dishId } });
+  }
+  return recommendSummary(dishId, userId);
+}
+
+/** POST /dishes/:id/recommend */
+export async function recommendDishHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const id = req.params.id;
+    const userId = (req as AuthenticatedRequest).userId;
+    if (!id || Array.isArray(id)) {
+      res.status(400).json({ error: "Dish id is required" });
+      return;
+    }
+    const summary = await setRecommendation(id, userId, true);
+    if (!summary) {
+      res.status(404).json({ error: "Dish not found" });
+      return;
+    }
+    res.json(summary);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** DELETE /dishes/:id/recommend */
+export async function unrecommendDishHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const id = req.params.id;
+    const userId = (req as AuthenticatedRequest).userId;
+    if (!id || Array.isArray(id)) {
+      res.status(400).json({ error: "Dish id is required" });
+      return;
+    }
+    const summary = await setRecommendation(id, userId, false);
+    if (!summary) {
+      res.status(404).json({ error: "Dish not found" });
+      return;
+    }
+    res.json(summary);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function resolveJournalDishIds(
+  poiId: string | null,
+  raw: unknown,
+): Promise<
+  | { ok: true; ids: string[] }
+  | { ok: false; status: number; error: string }
+> {
+  if (raw == null) return { ok: true, ids: [] };
+  if (!Array.isArray(raw)) {
+    return { ok: false, status: 400, error: "dishIds must be a list" };
+  }
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const value of raw) {
+    if (typeof value !== "string") {
+      return { ok: false, status: 400, error: "dishIds must be a list" };
+    }
+    const id = value.trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+  if (ids.length === 0) return { ok: true, ids: [] };
+  if (!poiId) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Choose a restaurant before tagging dishes",
+    };
+  }
+  const dishes = await prisma.dish.findMany({
+    where: { id: { in: ids }, poiId },
+    select: { id: true },
+  });
+  if (dishes.length !== ids.length) {
+    return {
+      ok: false,
+      status: 400,
+      error: "A dish does not belong to this restaurant",
+    };
+  }
+  return { ok: true, ids };
+}
+
+export async function replaceJournalDishes(
+  journalId: string,
+  dishIds: string[],
+): Promise<void> {
+  await prisma.journalDish.deleteMany({ where: { journalId } });
+  if (dishIds.length === 0) return;
+  await prisma.journalDish.createMany({
+    data: dishIds.map((dishId, position) => ({
+      journalId,
+      dishId,
+      position,
+    })),
+  });
+  await prisma.dish.updateMany({
+    where: { id: { in: dishIds } },
+    data: { lastReportedAt: new Date() },
+  });
+}

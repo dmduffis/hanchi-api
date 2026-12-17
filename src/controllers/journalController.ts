@@ -8,6 +8,10 @@ import { indexJournalLexical, flushSearchEmbeddings } from "../lib/searchIndex";
 import { resolveApprovedMedia } from "./mediaController";
 import { deleteMomentLikes } from "../lib/momentLikes";
 import { createNotification } from "../lib/notifications";
+import {
+  replaceJournalDishes,
+  resolveJournalDishIds,
+} from "./dishesController";
 
 const MAX_MOMENT_PHOTOS = 6;
 const MAX_MOMENT_TAGS = 10;
@@ -45,6 +49,13 @@ const journalInclude = {
       },
     },
   },
+  dishes: {
+    orderBy: { position: "asc" as const },
+    select: {
+      position: true,
+      dish: { select: { id: true, name: true, poiId: true } },
+    },
+  },
 } as const;
 
 type JournalWithPlace = {
@@ -78,6 +89,10 @@ type JournalWithPlace = {
       cultures: string[];
       avatarUrl: string | null;
     };
+  }[];
+  dishes: {
+    position: number;
+    dish: { id: string; name: string; poiId: string };
   }[];
 };
 
@@ -119,6 +134,11 @@ function mapJournalEntry(entry: JournalWithPlace) {
       displayName: tag.user.displayName,
       cultures: tag.user.cultures ?? [],
       avatarUrl: tag.user.avatarUrl ?? null,
+    })),
+    dishes: (entry.dishes ?? []).map((link) => ({
+      id: link.dish.id,
+      name: link.dish.name,
+      poiId: link.dish.poiId,
     })),
   };
 }
@@ -404,6 +424,15 @@ export async function createJournalHandler(
       return;
     }
 
+    const dishIds =
+      body.dishIds == null
+        ? { ok: true as const, ids: [] as string[] }
+        : await resolveJournalDishIds(poiId, body.dishIds);
+    if (!dishIds.ok) {
+      res.status(dishIds.status).json({ error: dishIds.error });
+      return;
+    }
+
     const entry = await prisma.journalEntry.create({
       data: {
         userId,
@@ -422,9 +451,26 @@ export async function createJournalHandler(
               },
             }
           : {}),
+        ...(dishIds.ids.length > 0
+          ? {
+              dishes: {
+                create: dishIds.ids.map((dishId, position) => ({
+                  dishId,
+                  position,
+                })),
+              },
+            }
+          : {}),
       },
       include: journalInclude,
     });
+
+    if (dishIds.ids.length > 0) {
+      await prisma.dish.updateMany({
+        where: { id: { in: dishIds.ids } },
+        data: { lastReportedAt: new Date() },
+      });
+    }
 
     if (communityId) {
       try {
@@ -695,6 +741,7 @@ export async function updateJournalHandler(
       communityId?: string | null;
       poiId?: string | null;
       taggedUserIds?: unknown;
+      dishIds?: unknown;
     };
 
     const data: {
@@ -752,7 +799,19 @@ export async function updateJournalHandler(
       nextTagIds = tagged.ids;
     }
 
-    if (Object.keys(data).length === 0 && !replaceTags) {
+    const replaceDishes = "dishIds" in body;
+    const nextPoiId = "poiId" in data ? data.poiId ?? null : existing.poiId;
+    let nextDishIds: string[] = [];
+    if (replaceDishes) {
+      const resolved = await resolveJournalDishIds(nextPoiId, body.dishIds);
+      if (!resolved.ok) {
+        res.status(resolved.status).json({ error: resolved.error });
+        return;
+      }
+      nextDishIds = resolved.ids;
+    }
+
+    if (Object.keys(data).length === 0 && !replaceTags && !replaceDishes) {
       res.status(400).json({ error: "No fields to update" });
       return;
     }
@@ -777,17 +836,26 @@ export async function updateJournalHandler(
       }
     }
 
-    const entry =
-      Object.keys(data).length > 0
-        ? await prisma.journalEntry.update({
-            where: { id },
-            data,
-            include: journalInclude,
-          })
-        : await prisma.journalEntry.findUniqueOrThrow({
-            where: { id },
-            include: journalInclude,
-          });
+    if (Object.keys(data).length > 0) {
+      await prisma.journalEntry.update({ where: { id }, data });
+    }
+    if (replaceDishes) {
+      await replaceJournalDishes(id, nextDishIds);
+    } else if ("poiId" in data && data.poiId !== existing.poiId) {
+      await prisma.journalDish.deleteMany({
+        where: {
+          journalId: id,
+          ...(data.poiId
+            ? { dish: { poiId: { not: data.poiId } } }
+            : {}),
+        },
+      });
+    }
+
+    const entry = await prisma.journalEntry.findUniqueOrThrow({
+      where: { id },
+      include: journalInclude,
+    });
 
     if (entry.communityId) {
       try {

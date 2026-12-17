@@ -4,6 +4,7 @@
  * Usage: npx tsx scripts/upsert-seed-dishes.ts
  */
 import "dotenv/config";
+import { dishNameKey } from "../src/lib/dishName";
 import { prisma } from "../src/lib/prisma";
 import {
   flushSearchEmbeddings,
@@ -237,12 +238,14 @@ async function main() {
           id: dish.id,
           poiId: poi.id,
           name: dish.name,
+          nameKey: dishNameKey(dish.name) || dish.id,
           description: dish.description,
           priceRange: dish.priceRange,
         },
         update: {
           poiId: poi.id,
           name: dish.name,
+          nameKey: dishNameKey(dish.name) || dish.id,
           description: dish.description,
           priceRange: dish.priceRange,
         },
