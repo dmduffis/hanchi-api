@@ -59,7 +59,9 @@ async function recommendationCounts(dishIds: string[]): Promise<Map<string, numb
 }
 
 const recommenderSelect = {
-  user: { select: { id: true, displayName: true, avatarUrl: true } },
+  user: {
+    select: { id: true, displayName: true, avatarUrl: true, cultures: true },
+  },
 } as const;
 
 async function recommendSummary(dishId: string, viewerId: string) {
@@ -104,6 +106,7 @@ async function recommendSummary(dishId: string, viewerId: string) {
       id: row.user.id,
       displayName: row.user.displayName,
       avatarUrl: row.user.avatarUrl,
+      cultures: row.user.cultures ?? [],
     })),
   };
 }
