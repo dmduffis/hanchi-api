@@ -18,7 +18,12 @@ import { moderateImageBytes } from "../lib/safeSearch";
 import { assertUploadRateLimit } from "../lib/uploadRateLimit";
 
 function parsePurpose(value: unknown): MediaPurpose | null {
-  if (value === "moment" || value === "avatar" || value === "gathering") {
+  if (
+    value === "moment" ||
+    value === "avatar" ||
+    value === "gathering" ||
+    value === "dish"
+  ) {
     return value;
   }
   return null;
@@ -26,7 +31,7 @@ function parsePurpose(value: unknown): MediaPurpose | null {
 
 /**
  * POST /media
- * Body: { purpose: "moment"|"avatar"|"gathering", imageBase64: string }
+ * Body: { purpose: "moment"|"avatar"|"gathering"|"dish", imageBase64: string }
  *
  * Validates, rate-limits, runs SafeSearch, only then stores to Supabase Storage.
  * Hard-block: unsafe images never get a public URL.
@@ -56,7 +61,7 @@ export async function uploadMediaHandler(
     const purpose = parsePurpose(req.body?.purpose);
     if (!purpose) {
       res.status(400).json({
-        error: "purpose must be moment, avatar, or gathering",
+        error: "purpose must be moment, avatar, gathering, or dish",
         code: "invalid_purpose",
       });
       return;

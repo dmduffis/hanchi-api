@@ -29,6 +29,7 @@ enum MediaPurpose {
   moment
   avatar
   gathering
+  dish
 }
 
 enum MediaStatus {

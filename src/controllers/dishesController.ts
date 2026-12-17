@@ -3,6 +3,7 @@ import { Prisma, type Dish } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import type { AuthenticatedRequest } from "../middleware/auth";
 import { dishNameKey, dishNamesNear } from "../lib/dishName";
+import { resolveApprovedMedia } from "./mediaController";
 
 const NAME_MAX = 80;
 const CATEGORY_MAX = 40;
@@ -84,6 +85,17 @@ async function recommendSummary(dishId: string, viewerId: string) {
   };
 }
 
+/** Approved dish photo owned by the caller. Empty means no photo was sent. */
+async function dishPhotoUrl(
+  userId: string,
+  mediaId: unknown,
+): Promise<{ imageUrl: string | null } | { error: string }> {
+  if (typeof mediaId !== "string" || !mediaId.trim()) return { imageUrl: null };
+  const media = await resolveApprovedMedia(userId, mediaId.trim(), "dish");
+  if (!media) return { error: "That photo isn't available. Try another." };
+  return { imageUrl: media.publicUrl };
+}
+
 async function poiOrMissing(id: string) {
   return prisma.poi.findUnique({
     where: { id },
@@ -158,6 +170,7 @@ export async function createRestaurantDishHandler(
       name?: unknown;
       category?: unknown;
       note?: unknown;
+      mediaId?: unknown;
       confirm?: unknown;
     };
     const name = trimmed(body.name, NAME_MAX);
@@ -173,6 +186,12 @@ export async function createRestaurantDishHandler(
     const category = trimmed(body.category, CATEGORY_MAX);
     const note = trimmed(body.note, NOTE_MAX);
     const confirm = body.confirm === true;
+    const photo = await dishPhotoUrl(userId, body.mediaId);
+    if ("error" in photo) {
+      res.status(400).json({ error: photo.error });
+      return;
+    }
+    const imageUrl = photo.imageUrl;
 
     const existing = await prisma.dish.findMany({
       where: { poiId },
@@ -180,7 +199,13 @@ export async function createRestaurantDishHandler(
     });
     const exact = existing.find((dish) => dish.nameKey === nameKey);
     if (exact) {
-      const dish = await prisma.dish.findUniqueOrThrow({ where: { id: exact.id } });
+      let dish = await prisma.dish.findUniqueOrThrow({ where: { id: exact.id } });
+      if (!dish.imageUrl && imageUrl) {
+        dish = await prisma.dish.update({
+          where: { id: dish.id },
+          data: { imageUrl },
+        });
+      }
       const counts = await recommendationCounts([dish.id]);
       res.json({
         created: false,
@@ -214,6 +239,7 @@ export async function createRestaurantDishHandler(
           category,
           note,
           description: note,
+          imageUrl,
           contributorId: userId,
           lastReportedAt: new Date(),
         },
@@ -231,9 +257,16 @@ export async function createRestaurantDishHandler(
           where: { poiId_nameKey: { poiId, nameKey } },
         });
         if (dish) {
-          const counts = await recommendationCounts([dish.id]);
-          const mapped = mapDish(dish, {
-            recommendationCount: counts.get(dish.id) ?? 0,
+          const withPhoto =
+            !dish.imageUrl && imageUrl
+              ? await prisma.dish.update({
+                  where: { id: dish.id },
+                  data: { imageUrl },
+                })
+              : dish;
+          const counts = await recommendationCounts([withPhoto.id]);
+          const mapped = mapDish(withPhoto, {
+            recommendationCount: counts.get(withPhoto.id) ?? 0,
           });
           res.json({ created: false, dish: mapped, candidates: [mapped] });
           return;
