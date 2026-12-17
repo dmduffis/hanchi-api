@@ -3,13 +3,13 @@ import { Prisma, type Dish } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import type { AuthenticatedRequest } from "../middleware/auth";
 import { dishNameKey, dishNamesNear } from "../lib/dishName";
-import { resolveApprovedMedia } from "./mediaController";
+import { deleteMediaPublicUrl, resolveApprovedMedia } from "./mediaController";
 
 const NAME_MAX = 80;
 const CATEGORY_MAX = 40;
 const NOTE_MAX = 160;
 const MOMENT_LIMIT = 30;
-const PEOPLE_LIMIT = 8;
+const FACE_LIMIT = 3;
 
 function trimmed(value: unknown, max: number): string | null {
   if (typeof value !== "string") return null;
@@ -58,26 +58,49 @@ async function recommendationCounts(dishIds: string[]): Promise<Map<string, numb
   return counts;
 }
 
+const recommenderSelect = {
+  user: { select: { id: true, displayName: true, avatarUrl: true } },
+} as const;
+
 async function recommendSummary(dishId: string, viewerId: string) {
-  const [total, mine, people] = await Promise.all([
+  const [total, mine, follows] = await Promise.all([
     prisma.dishRecommend.count({ where: { dishId } }),
     prisma.dishRecommend.findUnique({
       where: { userId_dishId: { userId: viewerId, dishId } },
       select: { userId: true },
     }),
-    prisma.dishRecommend.findMany({
-      where: { dishId },
-      orderBy: { createdAt: "desc" },
-      take: PEOPLE_LIMIT,
-      select: {
-        user: { select: { id: true, displayName: true, avatarUrl: true } },
-      },
+    prisma.userFollow.findMany({
+      where: { followerId: viewerId },
+      select: { followingId: true },
     }),
   ]);
+  const friendIds = follows.map((row) => row.followingId);
+  const friends =
+    friendIds.length === 0
+      ? []
+      : await prisma.dishRecommend.findMany({
+          where: { dishId, userId: { in: friendIds } },
+          orderBy: { createdAt: "desc" },
+          take: FACE_LIMIT,
+          select: recommenderSelect,
+        });
+  const remaining = FACE_LIMIT - friends.length;
+  const others =
+    remaining <= 0
+      ? []
+      : await prisma.dishRecommend.findMany({
+          where: {
+            dishId,
+            userId: { notIn: friends.map((row) => row.user.id) },
+          },
+          orderBy: { createdAt: "desc" },
+          take: remaining,
+          select: recommenderSelect,
+        });
   return {
     total,
     mine: mine != null,
-    people: people.map((row) => ({
+    people: [...friends, ...others].map((row) => ({
       id: row.user.id,
       displayName: row.user.displayName,
       avatarUrl: row.user.avatarUrl,
@@ -359,6 +382,7 @@ export async function getDishHandler(
         communityId: dish.poi.communityId,
         ethnicities,
       },
+      canEditPhoto: dish.contributorId != null && dish.contributorId === viewerId,
       recommends: summary,
       moments: links.map(({ journal }) => ({
         id: journal.id,
@@ -485,6 +509,94 @@ export async function resolveJournalDishIds(
     };
   }
   return { ok: true, ids };
+}
+
+/**
+ * The person who added the dish may change its photo.
+ * An admin override can be added when an admin role exists.
+ */
+async function dishForPhotoEdit(dishId: string | undefined, userId: string) {
+  if (!dishId) return { status: 400 as const, error: "Dish id is required" };
+  const dish = await prisma.dish.findUnique({ where: { id: dishId } });
+  if (!dish) return { status: 404 as const, error: "Dish not found" };
+  if (!dish.contributorId || dish.contributorId !== userId) {
+    return {
+      status: 403 as const,
+      error: "Only the person who added this dish can change its photo.",
+    };
+  }
+  return { dish };
+}
+
+function photoEditBody(dish: Dish, viewerId: string) {
+  return {
+    ...mapDish(dish),
+    canEditPhoto: dish.contributorId === viewerId,
+  };
+}
+
+/** PUT /dishes/:id/photo  { mediaId } */
+export async function replaceDishPhotoHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const id = Array.isArray(req.params.id) ? undefined : req.params.id;
+    const userId = (req as AuthenticatedRequest).userId;
+    const found = await dishForPhotoEdit(id, userId);
+    if (!("dish" in found) || !found.dish) {
+      res.status(found.status).json({ error: found.error });
+      return;
+    }
+    const mediaId = (req.body as { mediaId?: unknown }).mediaId;
+    const photo = await dishPhotoUrl(userId, mediaId);
+    if ("error" in photo || !photo.imageUrl) {
+      res.status(400).json({
+        error: "error" in photo ? photo.error : "A photo is required.",
+      });
+      return;
+    }
+    const previous = found.dish.imageUrl;
+    const updated = await prisma.dish.update({
+      where: { id: found.dish.id },
+      data: { imageUrl: photo.imageUrl },
+    });
+    if (previous && previous !== photo.imageUrl) {
+      void deleteMediaPublicUrl(previous).catch(() => undefined);
+    }
+    res.json(photoEditBody(updated, userId));
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** DELETE /dishes/:id/photo */
+export async function removeDishPhotoHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const id = Array.isArray(req.params.id) ? undefined : req.params.id;
+    const userId = (req as AuthenticatedRequest).userId;
+    const found = await dishForPhotoEdit(id, userId);
+    if (!("dish" in found) || !found.dish) {
+      res.status(found.status).json({ error: found.error });
+      return;
+    }
+    const previous = found.dish.imageUrl;
+    const updated = await prisma.dish.update({
+      where: { id: found.dish.id },
+      data: { imageUrl: null },
+    });
+    if (previous) {
+      void deleteMediaPublicUrl(previous).catch(() => undefined);
+    }
+    res.json(photoEditBody(updated, userId));
+  } catch (err) {
+    next(err);
+  }
 }
 
 export async function replaceJournalDishes(
