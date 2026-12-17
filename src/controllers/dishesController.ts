@@ -155,7 +155,18 @@ export async function listRestaurantDishesHandler(
           return dish.name.toLowerCase().includes(query.toLowerCase());
         })
       : dishes;
-    const counts = await recommendationCounts(matched.map((dish) => dish.id));
+    const viewerId = (req as AuthenticatedRequest).userId;
+    const ids = matched.map((dish) => dish.id);
+    const [counts, mineRows] = await Promise.all([
+      recommendationCounts(ids),
+      ids.length === 0
+        ? Promise.resolve([])
+        : prisma.dishRecommend.findMany({
+            where: { userId: viewerId, dishId: { in: ids } },
+            select: { dishId: true },
+          }),
+    ]);
+    const mine = new Set(mineRows.map((row) => row.dishId));
     matched.sort((a, b) => {
       const byCount = (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0);
       if (byCount !== 0) return byCount;
@@ -164,7 +175,12 @@ export async function listRestaurantDishesHandler(
       if (bTime !== aTime) return bTime - aTime;
       return a.name.localeCompare(b.name);
     });
-    res.json(matched.map((dish) => mapDish(dish, { recommendationCount: counts.get(dish.id) ?? 0 })));
+    res.json(
+      matched.map((dish) => ({
+        ...mapDish(dish, { recommendationCount: counts.get(dish.id) ?? 0 }),
+        mine: mine.has(dish.id),
+      })),
+    );
   } catch (err) {
     next(err);
   }
