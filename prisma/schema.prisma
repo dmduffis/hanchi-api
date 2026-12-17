@@ -99,6 +99,8 @@ model User {
   momentCommentLikes      MomentCommentLike[]
   hostedGatherings        Gathering[]             @relation("GatheringHost")
   gatheringParticipations GatheringParticipant[]
+  contributedDishes       Dish[]                  @relation("DishContributor")
+  dishRecommends          DishRecommend[]
 }
 
 /// One person's like on a moment. Counts are shared; each account has its own row.
@@ -243,17 +245,57 @@ model Dish {
   id          String                      @id @default(cuid())
   poiId       String
   poi         Poi                         @relation(fields: [poiId], references: [id], onDelete: Cascade)
+  /// Menu spelling, kept as entered.
   name        String
+  /// Folded name used to find the same dish at this restaurant.
+  nameKey     String
   description String?
   priceRange  String?
+  category    String?
+  /// Short community note. Not a verified description.
+  note        String?
   /// Optional dish photo (Unsplash / curated URL).
   imageUrl    String?
+  lastReportedAt DateTime?
+  contributorId  String?
+  contributor    User?                    @relation("DishContributor", fields: [contributorId], references: [id], onDelete: SetNull)
   searchText  String?
   fts         Unsupported("tsvector")?
   embedding   Unsupported("vector(512)")?
+  journalLinks JournalDish[]
+  recommends   DishRecommend[]
 
+  @@unique([poiId, nameKey])
   @@index([poiId])
   @@index([name])
+  @@index([contributorId])
+}
+
+/// A dish tagged on a moment. Tagging is not a recommendation.
+model JournalDish {
+  journalId String
+  journal   JournalEntry @relation(fields: [journalId], references: [id], onDelete: Cascade)
+  dishId    String
+  dish      Dish         @relation(fields: [dishId], references: [id], onDelete: Cascade)
+  position  Int
+  createdAt DateTime     @default(now())
+
+  @@id([journalId, dishId])
+  @@index([dishId])
+  @@index([journalId, position])
+}
+
+/// One person's recommendation of a restaurant's dish.
+model DishRecommend {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dishId    String
+  dish      Dish     @relation(fields: [dishId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, dishId])
+  @@index([dishId, createdAt])
 }
 
 model Stamp {
@@ -405,6 +447,8 @@ model JournalEntry {
   /// Friends the author tagged, in the order they chose.
   tags        JournalTag[]
   comments    MomentComment[]
+  /// Restaurant dishes the author tagged. Not recommendations.
+  dishes      JournalDish[]
 
   @@index([userId])
   @@index([communityId])

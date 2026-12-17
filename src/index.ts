@@ -3,6 +3,7 @@ import cors from "cors";
 import express from "express";
 import { adminRouter } from "./routes/admin";
 import { communitiesRouter } from "./routes/communities";
+import { dishesRouter } from "./routes/dishes";
 import { favoritesRouter } from "./routes/favorites";
 import { gatheringsRouter } from "./routes/gatherings";
 import { collectionsRouter } from "./routes/collections";
@@ -32,6 +33,7 @@ app.get("/health", (_req, res) => {
 });
 
 app.use("/communities", communitiesRouter);
+app.use("/dishes", dishesRouter);
 app.use("/pois", poisRouter);
 app.use("/recommendations", recommendationsRouter);
 app.use("/stamps", stampsRouter);

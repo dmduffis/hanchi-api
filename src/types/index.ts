@@ -137,6 +137,8 @@ export interface CreateJournalBody {
   mediaIds?: string[] | null;
   /** People the author follows, in display order. At most 10. */
   taggedUserIds?: string[] | null;
+  /** Restaurant dishes at poiId. Omit when the post has none. */
+  dishIds?: string[] | null;
   /** Optional; defaults to authenticated stub user (x-user-id). */
   userId?: string;
 }
@@ -147,6 +149,8 @@ export interface UpdateJournalBody {
   poiId?: string | null;
   /** Replaces the tagged friends. Omit to leave them unchanged. */
   taggedUserIds?: string[] | null;
+  /** Replaces dish tags. Omit to leave them unchanged. */
+  dishIds?: string[] | null;
 }
 
 export interface CreateGatheringBody {
