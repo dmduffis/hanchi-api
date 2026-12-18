@@ -102,6 +102,7 @@ model User {
   gatheringParticipations GatheringParticipant[]
   contributedDishes       Dish[]                  @relation("DishContributor")
   dishRecommends          DishRecommend[]
+  dishPhotos              DishPhoto[]
 }
 
 /// One person's like on a moment. Counts are shared; each account has its own row.
@@ -265,11 +266,29 @@ model Dish {
   embedding   Unsupported("vector(512)")?
   journalLinks JournalDish[]
   recommends   DishRecommend[]
+  photos       DishPhoto[]
 
   @@unique([poiId, nameKey])
   @@index([poiId])
   @@index([name])
   @@index([contributorId])
+}
+
+/// A photo anyone who has had the dish can add. Separate from the cover imageUrl.
+model DishPhoto {
+  id        String   @id @default(cuid())
+  dishId    String
+  dish      Dish     @relation(fields: [dishId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Approved MediaAsset id for this upload.
+  mediaId   String
+  imageUrl  String
+  createdAt DateTime @default(now())
+
+  @@unique([dishId, mediaId])
+  @@index([dishId, createdAt])
+  @@index([userId])
 }
 
 /// A dish tagged on a moment. Tagging is not a recommendation.

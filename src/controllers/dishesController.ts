@@ -10,6 +10,7 @@ const CATEGORY_MAX = 40;
 const NOTE_MAX = 160;
 const MOMENT_LIMIT = 30;
 const FACE_LIMIT = 3;
+const GALLERY_LIMIT = 24;
 
 function trimmed(value: unknown, max: number): string | null {
   if (typeof value !== "string") return null;
@@ -354,8 +355,9 @@ export async function getDishHandler(
       return;
     }
 
-    const [summary, links] = await Promise.all([
+    const [summary, photos, links] = await Promise.all([
       recommendSummary(dish.id, viewerId),
+      listDishPhotos(dish.id, viewerId),
       prisma.journalDish.findMany({
         where: { dishId: dish.id },
         orderBy: { journal: { createdAt: "desc" } },
@@ -402,6 +404,7 @@ export async function getDishHandler(
         ethnicities,
       },
       canEditPhoto: dish.contributorId != null && dish.contributorId === viewerId,
+      photos,
       recommends: summary,
       moments: links.map(({ journal }) => ({
         id: journal.id,
@@ -613,6 +616,158 @@ export async function removeDishPhotoHandler(
       void deleteMediaPublicUrl(previous).catch(() => undefined);
     }
     res.json(photoEditBody(updated, userId));
+  } catch (err) {
+    next(err);
+  }
+}
+
+function paramId(value: string | string[] | undefined): string | undefined {
+  return typeof value === "string" && value.trim() ? value : undefined;
+}
+
+async function listDishPhotos(dishId: string, viewerId: string) {
+  const rows = await prisma.dishPhoto.findMany({
+    where: { dishId },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, imageUrl: true, userId: true, createdAt: true },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    imageUrl: row.imageUrl,
+    userId: row.userId,
+    mine: row.userId === viewerId,
+    createdAt: row.createdAt.toISOString(),
+  }));
+}
+
+async function galleryBody(dishId: string, viewerId: string) {
+  const [dish, photos] = await Promise.all([
+    prisma.dish.findUnique({
+      where: { id: dishId },
+      select: { imageUrl: true },
+    }),
+    listDishPhotos(dishId, viewerId),
+  ]);
+  return { imageUrl: dish?.imageUrl ?? null, photos };
+}
+
+/** POST /dishes/:id/photos  { mediaId } — anyone signed in. */
+export async function addDishPhotoHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const id = paramId(req.params.id);
+    const userId = (req as AuthenticatedRequest).userId;
+    if (!id) {
+      res.status(400).json({ error: "Dish id is required" });
+      return;
+    }
+    const dish = await prisma.dish.findUnique({
+      where: { id },
+      select: { id: true, imageUrl: true },
+    });
+    if (!dish) {
+      res.status(404).json({ error: "Dish not found" });
+      return;
+    }
+    const mediaId = (req.body as { mediaId?: unknown }).mediaId;
+    const photo = await dishPhotoUrl(userId, mediaId);
+    if ("error" in photo || !photo.imageUrl || typeof mediaId !== "string") {
+      res.status(400).json({
+        error: "error" in photo ? photo.error : "A photo is required.",
+      });
+      return;
+    }
+    const count = await prisma.dishPhoto.count({ where: { dishId: dish.id } });
+    if (count >= GALLERY_LIMIT) {
+      res.status(400).json({ error: "This dish already has plenty of photos." });
+      return;
+    }
+    try {
+      await prisma.dishPhoto.create({
+        data: {
+          dishId: dish.id,
+          userId,
+          mediaId: mediaId.trim(),
+          imageUrl: photo.imageUrl,
+        },
+      });
+    } catch (err) {
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === "P2002"
+      ) {
+        res.json(await galleryBody(dish.id, userId));
+        return;
+      }
+      throw err;
+    }
+    if (!dish.imageUrl) {
+      await prisma.dish.update({
+        where: { id: dish.id },
+        data: { imageUrl: photo.imageUrl },
+      });
+    }
+    res.json(await galleryBody(dish.id, userId));
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** DELETE /dishes/:id/photos/:photoId — only the person who added it. */
+export async function deleteDishPhotoHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const id = paramId(req.params.id);
+    const photoId = paramId(req.params.photoId);
+    const userId = (req as AuthenticatedRequest).userId;
+    if (!id || !photoId) {
+      res.status(400).json({ error: "Dish id is required" });
+      return;
+    }
+    const photo = await prisma.dishPhoto.findFirst({
+      where: { id: photoId, dishId: id },
+    });
+    if (!photo) {
+      res.status(404).json({ error: "Photo not found" });
+      return;
+    }
+    if (photo.userId !== userId) {
+      res.status(403).json({ error: "You can only remove a photo you added." });
+      return;
+    }
+    await prisma.dishPhoto.delete({ where: { id: photo.id } });
+    const dish = await prisma.dish.findUnique({
+      where: { id },
+      select: { imageUrl: true },
+    });
+    if (dish?.imageUrl === photo.imageUrl) {
+      const nextPhoto = await prisma.dishPhoto.findFirst({
+        where: { dishId: id },
+        orderBy: { createdAt: "asc" },
+        select: { imageUrl: true },
+      });
+      await prisma.dish.update({
+        where: { id },
+        data: { imageUrl: nextPhoto?.imageUrl ?? null },
+      });
+    }
+    const stillUsed = await prisma.dishPhoto.count({
+      where: { imageUrl: photo.imageUrl },
+    });
+    const cover = await prisma.dish.findUnique({
+      where: { id },
+      select: { imageUrl: true },
+    });
+    if (stillUsed === 0 && cover?.imageUrl !== photo.imageUrl) {
+      void deleteMediaPublicUrl(photo.imageUrl).catch(() => undefined);
+    }
+    res.json(await galleryBody(id, userId));
   } catch (err) {
     next(err);
   }
