@@ -5,7 +5,6 @@ export const GROUPED_KINDS = new Set(["like", "gathering_joined"]);
 
 export const SOCIAL_KINDS = new Set([
   "follow",
-  "contributor",
   "like",
   "comment",
   "reply",
@@ -194,6 +193,7 @@ export type PushPreference = {
   likesPush: boolean;
   followsPush: boolean;
   rsvpPush: boolean;
+  collectionsPush: boolean;
 };
 
 export const DEFAULT_PUSH_PREFERENCE: PushPreference = {
@@ -202,6 +202,7 @@ export const DEFAULT_PUSH_PREFERENCE: PushPreference = {
   likesPush: false,
   followsPush: false,
   rsvpPush: false,
+  collectionsPush: true,
 };
 
 export function isInvalidExpoPushError(error?: string | null): boolean {
@@ -233,11 +234,12 @@ export function pushAllowedForKind(
 ): boolean {
   if (kind === "like") return prefs.likesPush;
   if (kind === "follow") return prefs.followsPush;
+  if (kind === "contributor") return prefs.collectionsPush;
   if (kind === "gathering_joined" || kind === "gathering_left") {
     return prefs.rsvpPush;
   }
   if (GATHERING_KINDS.has(kind)) return prefs.gatheringsPush;
-  if (SOCIAL_KINDS.has(kind) || kind === "contributor") return prefs.socialPush;
+  if (SOCIAL_KINDS.has(kind)) return prefs.socialPush;
   return false;
 }
 

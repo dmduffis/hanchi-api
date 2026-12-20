@@ -123,13 +123,23 @@ describe("notification rules", () => {
       likesPush: false,
       followsPush: false,
       rsvpPush: false,
+      collectionsPush: true,
     };
     assert.equal(pushAllowedForKind("like", prefs), false);
     assert.equal(pushAllowedForKind("comment", prefs), true);
+    assert.equal(pushAllowedForKind("contributor", prefs), true);
     assert.equal(pushAllowedForKind("gathering_canceled", prefs), true);
     assert.equal(pushAllowedForKind("gathering_joined", prefs), false);
     assert.equal(
       pushAllowedForKind("comment", { ...prefs, socialPush: false }),
+      false,
+    );
+    assert.equal(
+      pushAllowedForKind("contributor", { ...prefs, socialPush: false }),
+      true,
+    );
+    assert.equal(
+      pushAllowedForKind("contributor", { ...prefs, collectionsPush: false }),
       false,
     );
   });
