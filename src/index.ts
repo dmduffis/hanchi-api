@@ -19,6 +19,7 @@ import { searchRouter } from "./routes/search";
 import { stampsRouter } from "./routes/stamps";
 import { usersRouter } from "./routes/users";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
+import { startNotificationJobs } from "./lib/notificationJobs";
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -55,4 +56,5 @@ app.use(errorHandler);
 
 app.listen(port, "0.0.0.0", () => {
   console.log(`hanchi-api listening on http://0.0.0.0:${port}`);
+  startNotificationJobs();
 });

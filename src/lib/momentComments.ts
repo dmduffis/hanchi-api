@@ -334,18 +334,12 @@ export async function deleteComment(
     return { ok: false, status: 403, error: "You can only delete your own comment." };
   }
   await prisma.momentComment.delete({ where: { id: commentId } });
-  const remaining = await prisma.momentComment.count({
-    where: { momentId: comment.momentId, userId },
+  await prisma.notification.deleteMany({
+    where: {
+      commentId,
+      kind: { in: ["comment", "reply"] },
+    },
   });
-  if (remaining === 0) {
-    await prisma.notification.deleteMany({
-      where: {
-        actorId: userId,
-        kind: { in: ["comment", "reply"] },
-        momentId: comment.momentId,
-      },
-    });
-  }
   return { ok: true };
 }
 

@@ -6,7 +6,13 @@ import {
 } from "@prisma/client";
 
 import { resolveApprovedMedia } from "../controllers/mediaController";
+import {
+  cancelGatheringReminders,
+  scheduleGatheringRemindersForAudience,
+  scheduleGatheringRemindersForUser,
+} from "./gatheringReminders";
 import { createNotification } from "./notifications";
+import { isMaterialGatheringChange } from "./notificationRules";
 import { prisma } from "./prisma";
 
 /** A gathering with no end time stays current for this long after it starts. */
@@ -543,6 +549,7 @@ export async function createGatheringForHost(
   if (!gathering) {
     return { ok: false, error: { status: 500, error: "Could not publish gathering" } };
   }
+  await scheduleGatheringRemindersForUser(created, hostId);
   return { ok: true, gathering };
 }
 
@@ -618,7 +625,7 @@ export async function joinGathering(
     if (!canViewGathering(gathering, viewerId, state)) {
       return fail(404, "Gathering not found");
     }
-    if (state === "going") return { ok: true as const };
+    if (state === "going") return { ok: true as const, joinedNow: false as const };
 
     if (gathering.status !== "published") {
       return fail(409, "This gathering was cancelled");
@@ -648,12 +655,23 @@ export async function joinGathering(
       create: { gatheringId, userId: viewerId, state: "going" },
       update: { state: "going" },
     });
-    return { ok: true as const };
+    return { ok: true as const, joinedNow: true as const };
   });
 
   if (!result.ok) return result;
   const joined = await getGatheringForViewer(viewerId, gatheringId);
   if (!joined) return fail(500, "Could not join gathering");
+  if ("joinedNow" in result && result.joinedNow) {
+    if (joined.host.id !== viewerId) {
+      await createNotification({
+        userId: joined.host.id,
+        actorId: viewerId,
+        kind: "gathering_joined",
+        gatheringId,
+      });
+    }
+    await scheduleGatheringRemindersForUser(gatheringId, viewerId);
+  }
   return { ok: true, gathering: joined };
 }
 
@@ -736,10 +754,23 @@ export async function leaveGathering(
         data: { state: "removed" },
       });
     }
-    return { ok: true as const };
+    return {
+      ok: true as const,
+      hostId: gathering.hostId,
+      wasGoing: state === "going",
+    };
   });
 
   if (!result.ok) return result;
+  await cancelGatheringReminders(gatheringId, viewerId);
+  if ("wasGoing" in result && result.wasGoing) {
+    await createNotification({
+      userId: result.hostId,
+      actorId: viewerId,
+      kind: "gathering_left",
+      gatheringId,
+    });
+  }
   return reloadGathering(viewerId, gatheringId);
 }
 
@@ -895,6 +926,13 @@ export async function updateGatheringForHost(
       }
     }
 
+    const before = {
+      startsAt: gathering.startsAt,
+      endsAt: gathering.endsAt,
+      timezone: gathering.timezone,
+      poiId: gathering.poiId,
+    };
+
     await tx.gathering.update({
       where: { id: gatheringId },
       data: {
@@ -909,12 +947,27 @@ export async function updateGatheringForHost(
         ...("coverPhotoUrl" in patch ? { coverPhotoUrl: patch.coverPhotoUrl ?? null } : {}),
       },
     });
-    return { ok: true as const };
+    return {
+      ok: true as const,
+      material: isMaterialGatheringChange(before, {
+        startsAt,
+        endsAt,
+        timezone: patch.timezone ?? gathering.timezone,
+        poiId,
+      }),
+      startChanged: before.startsAt.getTime() !== startsAt.getTime(),
+    };
   });
 
   if (!result.ok) return result;
   const gathering = await getGatheringForViewer(hostId, gatheringId);
   if (!gathering) return fail(404, "Gathering not found");
+  if ("material" in result && result.material) {
+    await notifyGatheringAudience(gatheringId, hostId, "gathering_updated");
+  }
+  if ("startChanged" in result && result.startChanged) {
+    await scheduleGatheringRemindersForAudience(gatheringId);
+  }
   return { ok: true, gathering };
 }
 
@@ -943,11 +996,40 @@ export async function cancelGatheringForHost(
       where: { id: gatheringId },
       data: { status: "cancelled" },
     });
-    return { ok: true as const };
+    return { ok: true as const, canceledNow: true as const };
   });
 
   if (!result.ok) return result;
+  if ("canceledNow" in result && result.canceledNow) {
+    await notifyGatheringAudience(gatheringId, hostId, "gathering_canceled");
+    await cancelGatheringReminders(gatheringId);
+  }
   const gathering = await getGatheringForViewer(hostId, gatheringId);
   if (!gathering) return fail(404, "Gathering not found");
   return { ok: true, gathering };
+}
+
+async function notifyGatheringAudience(
+  gatheringId: string,
+  actorId: string,
+  kind: "gathering_updated" | "gathering_canceled",
+): Promise<void> {
+  const people = await prisma.gatheringParticipant.findMany({
+    where: {
+      gatheringId,
+      state: { in: ["going", "invited"] },
+      userId: { not: actorId },
+    },
+    select: { userId: true },
+  });
+  await Promise.all(
+    people.map((person) =>
+      createNotification({
+        userId: person.userId,
+        actorId,
+        kind,
+        gatheringId,
+      }),
+    ),
+  );
 }

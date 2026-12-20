@@ -1,5 +1,5 @@
 import { prisma } from "./prisma";
-import { createNotification } from "./notifications";
+import { createNotification, retractLikeActor } from "./notifications";
 
 const MOMENT_ID_MAX = 500;
 const STATUS_LIMIT = 200;
@@ -90,17 +90,6 @@ async function notifyLike(
   momentId: string,
 ): Promise<void> {
   if (!ownerId || ownerId === actorId) return;
-  const existing = await prisma.notification.findFirst({
-    where: {
-      userId: ownerId,
-      actorId,
-      kind: "like",
-      momentId,
-      readAt: null,
-    },
-    select: { id: true },
-  });
-  if (existing) return;
   await createNotification({
     userId: ownerId,
     actorId,
@@ -113,9 +102,7 @@ async function clearLikeNotice(
   actorId: string,
   momentId: string,
 ): Promise<void> {
-  await prisma.notification.deleteMany({
-    where: { actorId, kind: "like", momentId },
-  });
+  await retractLikeActor(actorId, momentId);
 }
 
 export async function momentLikeStatus(
