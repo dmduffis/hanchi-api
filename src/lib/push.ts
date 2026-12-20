@@ -23,6 +23,7 @@ export async function preferenceFor(userId: string): Promise<PushPreference> {
     likesPush: row.likesPush,
     followsPush: row.followsPush,
     rsvpPush: row.rsvpPush,
+    collectionsPush: row.collectionsPush,
   };
 }
 

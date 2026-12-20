@@ -197,6 +197,7 @@ model NotificationPreference {
   likesPush  Boolean  @default(false)
   followsPush Boolean @default(false)
   rsvpPush   Boolean  @default(false)
+  collectionsPush Boolean @default(true)
   updatedAt  DateTime @updatedAt
 }
 

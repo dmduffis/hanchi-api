@@ -325,6 +325,8 @@ export async function updateNotificationPreferencesHandler(
       likesPush: boolField(body.likesPush) ?? current.likesPush,
       followsPush: boolField(body.followsPush) ?? current.followsPush,
       rsvpPush: boolField(body.rsvpPush) ?? current.rsvpPush,
+      collectionsPush:
+        boolField(body.collectionsPush) ?? current.collectionsPush,
     };
     const saved = await prisma.notificationPreference.upsert({
       where: { userId },
@@ -337,6 +339,7 @@ export async function updateNotificationPreferencesHandler(
       likesPush: saved.likesPush,
       followsPush: saved.followsPush,
       rsvpPush: saved.rsvpPush,
+      collectionsPush: saved.collectionsPush,
     });
   } catch (err) {
     next(err);
