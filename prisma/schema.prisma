@@ -93,6 +93,11 @@ model User {
   followers               UserFollow[]            @relation("UserFollowedBy")
   notifications           Notification[]          @relation("NotificationRecipient")
   notificationsSent       Notification[]          @relation("NotificationActor")
+  notificationGroupActors NotificationGroupActor[]
+  deviceRegistrations     DeviceRegistration[]
+  notificationPreference  NotificationPreference?
+  gatheringReminderJobs   GatheringReminderJob[]
+  notificationDeliveries  NotificationDelivery[]
   momentLikes             MomentLike[]
   journalTags             JournalTag[]
   momentComments          MomentComment[]         @relation("CommentAuthor")
@@ -138,12 +143,100 @@ model Notification {
   /// Gathering this notice is about, when the kind is a gathering event.
   gatheringId  String?
   gathering    Gathering?     @relation(fields: [gatheringId], references: [id], onDelete: Cascade)
+  /// Distinct actors in a grouped notice. 1 for a single-actor row.
+  actorCount   Int            @default(1)
+  /// Latest activity in this row or group. Used for inbox order.
+  latestAt     DateTime       @default(now())
+  /// like:{momentId} or gathering_joined:{gatheringId} while the group can still grow.
+  groupKey     String?
   readAt       DateTime?
   createdAt    DateTime       @default(now())
+  groupActors  NotificationGroupActor[]
+  deliveries   NotificationDelivery[]
 
   @@index([userId, createdAt])
+  @@index([userId, latestAt])
   @@index([userId, readAt])
+  @@index([userId, groupKey, readAt])
   @@index([commentId])
+}
+
+/// One actor inside a grouped notice, such as a like or gathering join.
+model NotificationGroupActor {
+  notificationId String
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+
+  @@id([notificationId, userId])
+  @@index([userId])
+}
+
+/// Push token for one signed-in device. Tokens are secrets.
+model DeviceRegistration {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token      String    @unique
+  platform   String
+  lastSeenAt DateTime  @default(now())
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([userId, revokedAt])
+}
+
+/// Push category switches. In-app inbox rows are not gated by these.
+model NotificationPreference {
+  userId     String   @id
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  socialPush Boolean  @default(true)
+  gatheringsPush Boolean @default(true)
+  likesPush  Boolean  @default(false)
+  followsPush Boolean @default(false)
+  rsvpPush   Boolean  @default(false)
+  updatedAt  DateTime @updatedAt
+}
+
+/// One reminder window for one person and gathering start.
+model GatheringReminderJob {
+  id               String    @id @default(cuid())
+  gatheringId      String
+  gathering        Gathering @relation(fields: [gatheringId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  offsetMinutes    Int
+  scheduleStartsAt DateTime
+  fireAt           DateTime
+  status           String    @default("pending")
+  sentAt           DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@unique([gatheringId, userId, offsetMinutes, scheduleStartsAt])
+  @@index([status, fireAt])
+  @@index([userId])
+}
+
+/// One push attempt for a notice and device.
+model NotificationDelivery {
+  id             String       @id @default(cuid())
+  notificationId String
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceId       String?
+  channel        String       @default("push")
+  status         String       @default("pending")
+  attempts       Int          @default(0)
+  lastError      String?
+  idempotencyKey String       @unique
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([status, updatedAt])
+  @@index([userId])
 }
 
 /// One person following another. Public and one-way.
@@ -556,6 +649,7 @@ model Gathering {
   updatedAt     DateTime               @updatedAt
   participants  GatheringParticipant[]
   notifications Notification[]
+  reminderJobs  GatheringReminderJob[]
 
   @@index([hostId, startsAt])
   @@index([poiId, startsAt])
