@@ -136,6 +136,11 @@ const NAME_ETHNICITY_OVERRIDES: { match: RegExp; id: string }[] = [
   { match: /\bkaram restaurant\b/i, id: "lebanese" },
   { match: /\balsalam restaurant\b/i, id: "lebanese" },
   { match: /\bshaybani\b/i, id: "yemeni" },
+  // Yelp often files these coffee shops as Coffee & Tea only.
+  { match: /hannah'?s\s+(cafe|coffee)/i, id: "yemeni" },
+  { match: /\bmokafe\b/i, id: "yemeni" },
+  { match: /\bmotw\b/i, id: "yemeni" },
+  { match: /\bfilli\b/i, id: "indian" },
   { match: /\bmamoun'?s?\b/i, id: "syrian" },
   { match: /antique garage/i, id: "turkish" },
   { match: /\b12 chairs\b/i, id: "israeli" },
