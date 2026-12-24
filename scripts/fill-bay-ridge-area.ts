@@ -1,6 +1,7 @@
 /**
- * Ethnic restaurants in Bay Ridge, Brooklyn: 3rd, 4th, and 5th Avenues,
- * 86th Street, and the 5th Avenue Arab corridor down from 67th Street.
+ * Ethnic restaurants in Bay Ridge and the blocks around it: 3rd, 4th, and
+ * 5th Avenues, 86th Street, Dyker Heights, Fort Hamilton, and the south
+ * edge of Sunset Park along the 5th Avenue Arab corridor.
  *
  * Distance-sorted pages walk outward from each strip, so small storefronts
  * are not buried under popular chains. Yelp stops at 240 results per search,
@@ -69,10 +70,10 @@ const CUISINE_CATEGORIES = [
   "bakeries",
 ].join(",");
 
-const LAT_MIN = 40.608;
-const LAT_MAX = 40.642;
-const LNG_MIN = -74.045;
-const LNG_MAX = -74.008;
+const LAT_MIN = 40.605;
+const LAT_MAX = 40.652;
+const LNG_MIN = -74.048;
+const LNG_MAX = -73.988;
 
 const OUTSIDE_CITIES = new Set(
   ["staten island", "manhattan", "queens", "bronx"].map((c) => c.toLowerCase()),
@@ -103,6 +104,13 @@ const SEARCH_CENTERS: SearchCenter[] = [
   { name: "bay-ridge-ave", lat: 40.6346, lng: -74.0232, radiusMeters: 800, maxOffset: 100, cuisine: true },
   { name: "86th-west", lat: 40.6208, lng: -74.0348, radiusMeters: 700, maxOffset: 100 },
   { name: "fort-hamilton", lat: 40.6114, lng: -74.0332, radiusMeters: 900, maxOffset: 100, cuisine: true },
+  // Surrounding strips: Sunset Park south, Dyker Heights, and 13th Avenue.
+  { name: "fifth-62", lat: 40.6412, lng: -74.0128, radiusMeters: 750, maxOffset: 150, cuisine: true },
+  { name: "eighth-86", lat: 40.6212, lng: -74.0224, radiusMeters: 750, maxOffset: 100, cuisine: true },
+  { name: "dyker-13-79", lat: 40.6264, lng: -74.0058, radiusMeters: 800, maxOffset: 150, cuisine: true },
+  { name: "dyker-13-86", lat: 40.6206, lng: -74.0096, radiusMeters: 800, maxOffset: 150, cuisine: true },
+  { name: "dyker-86-east", lat: 40.6194, lng: -74.0018, radiusMeters: 800, maxOffset: 100, cuisine: true },
+  { name: "bath-beach-north", lat: 40.6078, lng: -74.0048, radiusMeters: 900, maxOffset: 100 },
 ];
 
 const NAME_SEARCHES: { id: string; term: string; lat: number; lng: number; radiusMeters: number }[] = [
@@ -119,6 +127,8 @@ const NAME_SEARCHES: { id: string; term: string; lat: number; lng: number; radiu
   { id: "name:middle-eastern", term: "middle eastern", lat: 40.6264, lng: -74.0246, radiusMeters: 2200 },
   { id: "name:hookah", term: "hookah", lat: 40.6264, lng: -74.0246, radiusMeters: 2000 },
   { id: "name:polish", term: "polish", lat: 40.6214, lng: -74.0326, radiusMeters: 2200 },
+  { id: "name:italian-dyker", term: "italian", lat: 40.6206, lng: -74.0096, radiusMeters: 2200 },
+  { id: "name:chinese-bay-ridge", term: "chinese", lat: 40.6264, lng: -74.0246, radiusMeters: 2200 },
 ];
 
 /** Assign only when the restaurant's culture matches that enclave. */
@@ -274,7 +284,9 @@ async function printCoverage() {
     SELECT
       COUNT(*)::int AS n,
       COUNT(*) FILTER (WHERE address ILIKE '%Bay Ridge%')::int AS bay_ridge,
+      COUNT(*) FILTER (WHERE address ILIKE '%Dyker%')::int AS dyker,
       COUNT(*) FILTER (WHERE address ILIKE '%11209%')::int AS z11209,
+      COUNT(*) FILTER (WHERE address ILIKE '%11228%')::int AS z11228,
       COUNT(*) FILTER (WHERE "communityId" = 'little-palestine')::int AS little_palestine,
       COUNT(*) FILTER (WHERE "communityId" = 'bay-ridge-brooklyn-new-york-city')::int AS bay_enclave,
       COUNT(*) FILTER (WHERE "communityId" IS NULL)::int AS unassigned,
@@ -318,7 +330,7 @@ async function ingest(
 }
 
 async function main() {
-  console.log("Scanning Bay Ridge…");
+  console.log("Scanning Bay Ridge and the neighborhoods around it…");
   await printCoverage();
 
   const progress = await loadProgress();
